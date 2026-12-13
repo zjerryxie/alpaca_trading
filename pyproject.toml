@@ -1,0 +1,15 @@
+[project]
+name = "alpaca-trading"
+version = "0.1.0"
+description = "Personal Alpaca paper/live trading prototype"
+requires-python = ">=3.12"
+dependencies = [
+  "alpaca-py>=0.30.0",
+  "pandas>=2.2.0",
+  "numpy>=1.26.0",
+  "python-dotenv>=1.0.0",
+  "pyarrow>=15.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

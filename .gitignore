@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+secrets/
+
+# Python
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+
+# Data and logs
+data/*.parquet
+data/*.csv
+data/*.feather
+data/*.h5
+data/*.sqlite
+data/*.db
+logs/
+*.log
+
+# IDE / OS
+.DS_Store
+.vscode/
