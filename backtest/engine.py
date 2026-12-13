@@ -14,6 +14,11 @@ class BacktestReport:
     sharpe_ratio: float
     max_drawdown_pct: float
     total_trades: int
+    benchmark_symbol: str | None = None
+    benchmark_return_pct: float | None = None
+    excess_return_pct: float | None = None
+    beta: float | None = None
+    alpha_annual_pct: float | None = None
 
 
 class BacktestEngine:
@@ -23,7 +28,14 @@ class BacktestEngine:
         self.initial_capital = initial_capital
         self.slippage_rate = slippage_bps / 10_000.0
 
-    def run(self, symbol: str, df: pd.DataFrame, strategy: BaseStrategy) -> BacktestReport:
+    def run(
+        self,
+        symbol: str,
+        df: pd.DataFrame,
+        strategy: BaseStrategy,
+        benchmark_df: pd.DataFrame | None = None,
+        benchmark_symbol: str | None = None,
+    ) -> BacktestReport:
         signals_df = strategy.generate_signals(df)
 
         # Shift signal by 1 bar so decisions made at bar T's close execute at bar T+1's open
@@ -66,6 +78,32 @@ class BacktestEngine:
         drawdown = (equity_series - running_max) / running_max
         max_drawdown_pct = float(drawdown.min() * 100.0)
 
+        bench_sym: str | None = None
+        bench_ret: float | None = None
+        excess: float | None = None
+        beta: float | None = None
+        alpha_annual: float | None = None
+
+        if benchmark_df is not None and len(benchmark_df) > 1:
+            bench_close = (
+                benchmark_df["close"].astype(float).reindex(signals_df.index).ffill().bfill()
+            )
+            if len(bench_close) > 1 and bench_close.iloc[0] > 0:
+                bench_ret = float(bench_close.iloc[-1] / bench_close.iloc[0] - 1.0) * 100.0
+                excess = total_return_pct - bench_ret
+                bench_returns = bench_close.pct_change().dropna()
+                aligned = pd.concat(
+                    [daily_returns, bench_returns], axis=1, keys=["strat", "bench"]
+                ).dropna()
+                if len(aligned) > 1 and aligned["bench"].var() > 0:
+                    cov = float(aligned["strat"].cov(aligned["bench"]))
+                    var = float(aligned["bench"].var())
+                    beta = cov / var
+                    alpha_annual = float(
+                        (aligned["strat"].mean() - beta * aligned["bench"].mean()) * 252 * 100.0
+                    )
+                bench_sym = benchmark_symbol
+
         return BacktestReport(
             symbol=symbol,
             strategy=strategy.name,
@@ -75,4 +113,9 @@ class BacktestEngine:
             sharpe_ratio=round(sharpe_ratio, 2),
             max_drawdown_pct=round(max_drawdown_pct, 2),
             total_trades=trades,
+            benchmark_symbol=bench_sym,
+            benchmark_return_pct=round(bench_ret, 2) if bench_ret is not None else None,
+            excess_return_pct=round(excess, 2) if excess is not None else None,
+            beta=round(beta, 3) if beta is not None else None,
+            alpha_annual_pct=round(alpha_annual, 2) if alpha_annual is not None else None,
         )

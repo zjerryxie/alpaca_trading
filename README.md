@@ -12,12 +12,17 @@ US stocks/ETFs, paper first.
 
 | Area | File |
 |---|---|
-| Config and dollar caps | `config.py` |
+| Config, dollar caps, gate phrase | `config.py` |
 | Historical IEX bars + Parquet cache | `data/downloader.py` |
-| Strategy contract | `strategies/base_strategy.py` |
+| Signal + portfolio strategy contracts | `strategies/base_strategy.py` |
 | SMA crossover example | `strategies/ma_crossover.py` |
-| Next-bar-open backtest | `backtest/engine.py` |
-| Alpaca paper wrapper | `execution/alpaca_broker.py` |
+| Equal-weight / momentum portfolios + rebalancer | `strategies/portfolio.py` |
+| Next-bar-open backtest (+ benchmark, alpha/beta) | `backtest/engine.py` |
+| Multi-symbol portfolio backtest | `backtest/portfolio_engine.py` |
+| OOS split, slippage sweep, evidence | `backtest/evidence.py` |
+| Alpaca paper wrapper (limit-only, idempotent) | `execution/alpaca_broker.py` |
+| Append-only order journal | `execution/order_journal.py` |
+| Alpaca-vs-IBKR fill comparison (CSV import) | `execution/fill_comparison.py` |
 | CLI | `main.py` |
 | Architecture PDF | `docs/Alpaca_End_to_End_Trading_Workflow_v2.pdf` |
 
@@ -30,6 +35,9 @@ pip install -r requirements.txt
 cp .env.example .env       # add your PAPER keys
 python main.py --mode backtest --symbols AAPL MSFT SPY
 python main.py --mode paper --symbols AAPL MSFT SPY --dollars 1000
+python main.py --mode evidence --symbols AAPL MSFT --oos-ratio 0.3 --benchmark SPY
+python main.py --mode portfolio --symbols AAPL MSFT NVDA --lookback 126 --top-n 2 --rebalance-every 5
+python main.py --mode paper --compare-ibkr ibkr_fills.csv   # diff vs an exported IBKR fills CSV
 ```
 
 Paper is the default. Set `ALPACA_PAPER=false` **and** `ALPACA_ALLOW_LIVE=I_UNDERSTAND_LIVE_TRADING`
@@ -39,10 +47,58 @@ only if you deliberately move to live. Never commit `.env`.
 
 - Personal account only; no client data, no multi-client roles, no IBKR code.
 - US ETFs/stocks first; no futures/forex/international.
-- The current execution wrapper is a prototype: it uses market orders and has no
-  idempotency/journal/reconciliation. Do not enable live until those are added.
+- Live stays locked by default. The adapter enforces the paper gate itself, and
+  the order path is limit-only: no market orders exist. Every order is journalled
+  under a `client_order_id` and can be reconciled (status, fills, partial fills).
 - The strategy/backtest layer is broker-agnostic; keep it that way so a validated
   idea can be ported to `myInvestment` with a different adapter.
+
+## Execution safety
+
+- **Limit orders only.** `AlpacaBroker.submit_limit_order` is the only order path;
+  there is no market-order method. `marketable_limit_price()` prices at the last
+  trade ± `LIMIT_OFFSET_BPS` (BUY up, SELL down), rounded to 2 decimals.
+- **Dollar caps, failing closed.** Per-order (`MAX_ORDER_DOLLAR_VALUE`) and
+  per-position (`MAX_POSITION_DOLLAR_VALUE`) caps are checked against
+  `limit_price * qty` before submission and raise rather than truncate.
+- **Idempotency.** Each order carries a deterministic `client_order_id`. Reusing
+  an explicit id replays the existing Alpaca order (`get_order_by_client_id`)
+  instead of double-submitting.
+- **Journal + reconciliation.** Every order is appended to `logs/orders.jsonl`
+  (gitignored). `reconcile()` refreshes status/fills against Alpaca and flags
+  partial fills (`0 < filled_qty < qty`). `cancel_order`, `replace_order` and
+  `get_order_status` round out the order lifecycle.
+- **Adapter gate.** The adapter refuses to construct or submit unless the account
+  is paper or live has been explicitly unlocked — defence in depth beyond
+  `config.validate()`.
+
+## Portfolio and evidence
+
+- `PortfolioStrategy.target_weights()` returns `{symbol: weight}` (long-only,
+  summing to ≤ 1.0) — the portable contract shared with `myInvestment`.
+  `EqualWeightStrategy` and `MomentumPortfolioStrategy` implement it.
+- `PortfolioRebalancer` turns weights into whole-share deltas, splits orders to
+  respect the per-order cap, and can park residual weight in BIL.
+- `PortfolioBacktestEngine` rebalances on a schedule with next-bar-open fills and
+  slippage; `backtest/engine.py` reports benchmark return, excess, beta and
+  annualised alpha.
+- `backtest/evidence.py` provides a positional OOS split, a benchmark comparison
+  and a slippage sweep. A backtest stays exploratory until it has frozen
+  parameters, an OOS window, realistic costs, a benchmark and a paper record.
+- IBKR comparison is **CSV import only** (no Gateway code): export IBKR paper
+  fills and pass `--compare-ibkr`; `execution/fill_comparison.py` diffs VWAPs and
+  slippage.
+
+## Configuration (environment)
+
+Existing caps plus:
+
+- `LIMIT_OFFSET_BPS` (default `5.0`) — marketable-limit offset.
+- `CLIENT_ORDER_ID_PREFIX` (default `alpaca`).
+- `ORDER_JOURNAL_PATH` (default `logs/orders.jsonl`).
+- `BENCHMARK_SYMBOL` (default `SPY`).
+- `CASH_BUFFER_WEIGHT` (default `0.05`).
+- `OOS_SPLIT_RATIO` (default `0.3`).
 
 ## Relationship to myInvestment
 
