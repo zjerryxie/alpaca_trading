@@ -1,0 +1,148 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black}
+
+\title{Strategy 1 (XLK SMA Crossover):\\Three-Stage Research / Validation / Paper Workflow}
+\author{Alpaca personal trading project (paper only)}
+\date{2026-12-20}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This note documents the enhanced \texttt{strategy\_1} workflow for a single-ETF daily SMA crossover (default TECL, run here on XLK). The workflow is split into three explicit stages: \emph{research} (in-sample parameter search, diagnostic only), \emph{validation} (out-of-sample walk-forward evaluation with frozen parameters), and \emph{paper execution} (Alpaca paper limit orders with safety gates). The key rule is that parameters may be explored only on in-sample data and must be frozen before out-of-sample validation and paper execution. All results are exploratory and are not a track record or profit claim.
+\end{abstract}
+
+\section{Scope and safety}
+\begin{itemize}[leftmargin=*]
+  \item Personal Alpaca paper workflow only. \texttt{ALPACA\_PAPER=true} by default; live trading is locked.
+  \item No market orders. Execution uses limit/marketable-limit orders through the broker adapter.
+  \item Per-order and per-position dollar caps are mandatory and fail closed.
+  \item Strategies emit signals/target positions; broker code executes orders.
+  \item No client claims. A backtest is exploratory until it has a frozen parameter set, an out-of-sample window, realistic costs/slippage, a benchmark, and a paper record.
+\end{itemize}
+
+\section{Strategy and frozen parameters}
+Rule: hold the selected ETF when SMA(10) $>$ SMA(63) on daily closes; otherwise stay in cash (long/cash, one symbol). Signals are decided at bar close and filled at next bar open in backtests.
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Parameter & Frozen value \\
+\midrule
+Fast SMA & 10 daily bars ($\approx$ 2 weeks) \\
+Slow SMA & 63 daily bars ($\approx$ 3 months) \\
+Window requested & 2018-01-01 to 2026-12-18 (UTC, end inclusive) \\
+OOS tail ratio & 0.30 \\
+Walk-forward folds & 5 (expanding) \\
+Slippage & 5 bps (sweep 0/5/10/25) \\
+Initial capital per run/fold & \$10{,}000 \\
+Paper max order dollars & \$1{,}000 (also limited by global caps) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The 10/63 values were pre-existing frozen defaults. They were not changed after seeing OOS results.
+
+\section{Workflow stages}
+\subsection{Stage 1: Research (IS only, diagnostic)}
+Command:
+\begin{verbatim}
+python -m profiles.strategy_1.cli --mode research --symbol XLK --use-cache
+\end{verbatim}
+Research searches a small grid (fast 5/10/15/20, slow 40/50/63/100/126) on in-sample bars only and ranks by IS Sharpe. It reports the best IS candidate and the currently frozen config. It reserves the OOS tail and never writes config. Output is \emph{not} evidence.
+
+\subsection{Stage 2: Validation (OOS, frozen)}
+Commands:
+\begin{verbatim}
+python -m profiles.strategy_1.cli --mode validate --symbol XLK --folds 5 --use-cache
+python -m profiles.strategy_1.cli --mode evidence --symbol XLK --use-cache
+\end{verbatim}
+Validation runs walk-forward OOS folds with frozen parameters. Each fold inherits the split-time position state but is funded with fresh capital so percentage metrics are comparable. Evidence also reports a single IS/OOS split and an OOS slippage sweep. No parameter changes are allowed in this stage.
+
+\subsection{Stage 3: Paper execution (frozen)}
+Command:
+\begin{verbatim}
+python -m profiles.strategy_1.cli --mode paper --symbol XLK --dollars 1000
+\end{verbatim}
+Paper mode refreshes latest bars, computes the frozen SMA target, and submits only capped limit orders through \texttt{AlpacaBroker}. Orders are idempotent and journaled to \texttt{profiles/strategy\_1/logs/orders.jsonl}. A \texttt{hold} decision is a valid safe outcome.
+
+\section{Run record (XLK, 2026-12-20)}
+\subsection{Data actually used}
+Alpaca IEX daily bars (cached): XLK 1609 bars (2020-07-27 to 2026-12-18), SPY 1610 bars (2018-11-01 to 2026-12-18). The requested 2018 start was not fully available for XLK on the free IEX feed; OOS still covers 2025-01-17 to 2026-12-18.
+
+\subsection{Research result (IS only)}
+IS bars 1126, OOS reserved 483, split 2025-01-17. Candidates tested: 20.
+
+\begin{center}
+\begin{tabular}{rrrrrrr}
+\toprule
+Fast & Slow & Sharpe & Return & MaxDD & Trades & vs SPY \\
+\midrule
+5  & 50  & 0.64 & +49.39\% & -17.85\% & 34 & -33.66\% \\
+20 & 126 & 0.62 & +49.66\% & -26.18\% & 11 & -33.38\% \\
+5  & 63  & 0.61 & +46.64\% & -19.65\% & 30 & -36.40\% \\
+20 & 100 & 0.60 & +47.24\% & -26.27\% & 15 & -35.80\% \\
+10 & 63  & 0.34 & +20.97\% & -23.43\% & 28 & -62.07\% (frozen) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Best IS candidate: 5/50 (Sharpe 0.64). Frozen config: 10/63 (Sharpe 0.34). Decision: \textbf{no parameter change}. Adopting the IS winner would require a fresh untouched OOS.
+
+\subsection{Validation (walk-forward OOS, frozen 10/63)}
+\begin{center}
+\begin{tabular}{llrrrrrr}
+\toprule
+Fold & OOS window & Strat. & SPY & vs SPY & XLK B\&H & vs B\&H & MaxDD \\
+\midrule
+1 & 2025-01-17--2025-06-06 & -3.54\% & +0.22\% & -3.77\% & +1.53\% & -5.07\% & -9.90\% \\
+2 & 2025-06-09--2025-10-23 & +20.83\% & +12.03\% & +8.81\% & +20.83\% & +0.00\% & -4.22\% \\
+3 & 2025-10-24--2026-03-16 & -8.97\% & -1.20\% & -7.77\% & -5.12\% & -3.85\% & -13.90\% \\
+4 & 2026-03-17--2026-08-03 & +17.71\% & +12.97\% & +4.75\% & +27.70\% & -9.99\% & -11.43\% \\
+5 & 2026-08-04--2026-12-18 & -0.86\% & -5.68\% & +4.82\% & -7.77\% & +6.91\% & -9.72\% \\
+\midrule
+Mean &  & +5.03\% &  & +1.37\% &  & -2.40\% &  \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Mean OOS +5.03\% (median -0.86\%, worst -8.97\%, best +20.83\%). Ahead of SPY in 3/5 folds; ahead of buy-and-hold XLK in 1/5 folds. Slippage sweep (mean): 0 bps +5.19\%, 5 bps +5.03\%, 10 bps +4.88\%, 25 bps +4.41\%.
+
+\subsection{Single-split evidence (frozen 10/63)}
+\begin{center}
+\begin{tabular}{lrrrrrr}
+\toprule
+Segment & Return & Final equity & Sharpe & MaxDD & Trades & Excess vs SPY \\
+\midrule
+IS  & +20.97\% & \$12{,}097.42 & 0.34 & -23.43\% & 28 & -62.07\% \\
+OOS & +25.79\% & \$12{,}579.00 & 0.74 & -14.58\% & 14 & +4.09\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+OOS sweep: 0/5/10/25 bps $\rightarrow$ +26.67/+25.79/+24.91/+22.32\% return.
+
+\subsection{Paper execution}
+Paper mode was run with \texttt{ALPACA\_PAPER=true} and fresh bars. Latest frozen signal was \texttt{target=0} (CASH), close 168.30, no XLK position held; action was \texttt{hold} and no order was submitted. Separately, a manual paper safety test submitted a marketable limit BUY for 29 XLK shares (limit \$168.38, est. notional \$4{,}883.02, status accepted, order id \texttt{c6e916f3-5381-4aab-ba1c-7782a5968312}) to confirm account/order plumbing; this was not a strategy signal.
+
+\section{Interpretation}
+The frozen 10/63 rule behaved as a defensive timing overlay: it modestly beat SPY on average in the OOS folds but underperformed buy-and-hold XLK on average and was regime-dependent. The single-split OOS looked stronger than the walk-forward distribution, illustrating why one split can be optimistic. Research found IS-better parameters (5/50), but they were not promoted because that would require a new untouched validation. This is exploratory, not evidence of a tradable edge.
+
+\section{Limitations and next steps}
+\begin{itemize}[leftmargin=*]
+  \item Free IEX history for XLK starts 2020-07-27; requested 2018 start was not fully available.
+  \item No commissions/ETF financing costs modeled; slippage only.
+  \item Single-asset long/cash rule; no portfolio sizing.
+  \item Next: longer/cleaner history, regime-labeled folds, commission model, and a sustained paper record with reconciliation.
+\end{itemize}
+
+\end{document}
