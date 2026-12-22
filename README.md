@@ -8,6 +8,12 @@ US stocks/ETFs, paper first.
 > client money. Live trading is locked by default. Read `AGENTS.md` before adding
 > execution code.
 
+## Knowledge base
+
+For AI agents and deeper project context, start at
+[`docs/index.md`](docs/index.md). `AGENTS.md` stays the behavioral rulebook;
+`docs/` is the searchable knowledge base.
+
 ## What is here
 
 | Area | File |
@@ -24,6 +30,9 @@ US stocks/ETFs, paper first.
 | Append-only order journal | `execution/order_journal.py` |
 | Alpaca-vs-IBKR fill comparison (CSV import) | `execution/fill_comparison.py` |
 | CLI | `main.py` |
+| Isolated MTF RSI profile (experimental) | `profiles/mtf_rsi_pullback/` |
+| TECL crossover workflow (`strategy_1`) | `profiles/strategy_1/` |
+| AI knowledge base | `docs/index.md` |
 | Architecture PDF | `docs/Alpaca_End_to_End_Trading_Workflow_v2.pdf` |
 
 ## Quick start
@@ -32,7 +41,7 @@ US stocks/ETFs, paper first.
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env       # add your PAPER keys
+# create .env with your PAPER keys (no tracked .env.example exists)
 python main.py --mode backtest --symbols AAPL MSFT SPY
 python main.py --mode paper --symbols AAPL MSFT SPY --dollars 1000
 python main.py --mode evidence --symbols AAPL MSFT --oos-ratio 0.3 --benchmark SPY

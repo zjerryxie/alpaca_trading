@@ -49,4 +49,4 @@ frozen decision record first.
 
 - [Strategy 1](../profiles/strategy-1.md)
 - [Backtest and evidence](../backtest-evidence.md)
-- [Research rule](../strategies.md#research-rule)
+- [Research rule](../strategies.md)

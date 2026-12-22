@@ -88,6 +88,11 @@ single ETF (TECL) with fast `10` daily bars and slow `63` daily bars for a fixed
 OOS. See
 [Strategy 1](profiles/strategy-1.md).
 
+`profiles/adaptive_trading/` is a research profile that adds a regime dispatcher:
+trending markets use SMA+RSI; range markets use a mean/STD band with a
+base/tilt stock-cash allocation. It is weight-based and backtest/evidence only.
+See [Adaptive trading profile](profiles/adaptive-trading.md).
+
 ## Research rule
 
 Do not tune parameters on the same data used to report performance. Freeze the

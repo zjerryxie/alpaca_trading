@@ -52,6 +52,7 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 
 ### Profiles
 - [Strategy 1: TECL SMA crossover](profiles/strategy-1.md)
+- [Adaptive trading (regime + mean-reversion/trend)](profiles/adaptive-trading.md)
 - [MTF RSI Pullback profile](profiles/mtf-rsi-pullback.md)
 
 ### Decision records

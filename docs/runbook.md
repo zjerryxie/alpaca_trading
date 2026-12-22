@@ -101,6 +101,18 @@ never writes config and validation never changes parameters.
 
 See [Strategy 1](profiles/strategy-1.md).
 
+### Adaptive trading (regime + mean-reversion/trend)
+
+Research/backtest only (no execution adapter yet).
+
+```bash
+python -m profiles.adaptive_trading.cli --mode check-data --symbol XLK --use-cache
+python -m profiles.adaptive_trading.cli --mode backtest --symbol XLK --use-cache
+python -m profiles.adaptive_trading.cli --mode evidence --symbol XLK --use-cache
+```
+
+See [Adaptive trading profile](profiles/adaptive-trading.md).
+
 ### MTF RSI Pullback profile
 
 The MTF profile is experimental and untracked. Run it only after reading

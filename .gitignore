@@ -21,6 +21,9 @@ data/*.feather
 data/*.h5
 data/*.sqlite
 data/*.db
+profiles/*/data/*.parquet
+profiles/*/data/*.csv
+profiles/*/logs/
 logs/
 *.log
 

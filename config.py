@@ -16,7 +16,10 @@ except ImportError:  # tests and a bare install can run without it
     def load_dotenv(*_args, **_kwargs):
         return False
 
-load_dotenv()
+try:
+    load_dotenv()
+except PermissionError:
+    pass
 
 LIVE_PHRASE = "I_UNDERSTAND_LIVE_TRADING"
 
