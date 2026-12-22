@@ -1,7 +1,7 @@
 # Runbook
 
 Status: canonical  
-Last reviewed: 2026-12-20  
+Last reviewed: 2026-12-22  
 Source files: `main.py`, `profiles/mtf_rsi_pullback/cli.py`, `requirements.txt`
 
 ## Prerequisites
@@ -110,6 +110,11 @@ python -m profiles.adaptive_trading.cli --mode check-data --symbol XLK --use-cac
 python -m profiles.adaptive_trading.cli --mode backtest --symbol XLK --use-cache
 python -m profiles.adaptive_trading.cli --mode evidence --symbol XLK --use-cache
 ```
+
+The 2026-12-22 paper-data review, corrected 2026 results, extended-history
+results and the v2 enhancement roadmap are in the
+[run record](profiles/adaptive-trading-run-2026-12-22.md) and
+[decision 0007](decisions/0007-adaptive-v1-freeze-and-v2-enhancements.md).
 
 See [Adaptive trading profile](profiles/adaptive-trading.md).
 

@@ -1,0 +1,18 @@
+{
+  "collection": "ms_alpaca_trading_784e0a4d",
+  "failed_files": [],
+  "indexed_chunks": 2,
+  "indexed_files": 1,
+  "last_completed_at": "2026-12-22T22:32:02.084566Z",
+  "last_started_at": "2026-12-22T22:32:00.571729Z",
+  "last_success_at": "2026-12-22T22:32:02.084566Z",
+  "milvus_uri": "~/.memsearch/milvus.db",
+  "operation": "index",
+  "paths": [
+    "/Users/zxie24/alpaca_trading/.memsearch/memory"
+  ],
+  "schema_version": 1,
+  "status": "ok",
+  "total_files": 1,
+  "updated_at": "2026-12-22T22:32:02.084566Z"
+}

@@ -1,7 +1,7 @@
 # Strategies
 
 Status: canonical  
-Last reviewed: 2026-12-20  
+Last reviewed: 2026-12-22  
 Source files: `strategies/base_strategy.py`, `strategies/ma_crossover.py`, `strategies/portfolio.py`, `profiles/mtf_rsi_pullback/strategy.py`
 
 ## Summary
@@ -91,7 +91,11 @@ OOS. See
 `profiles/adaptive_trading/` is a research profile that adds a regime dispatcher:
 trending markets use SMA+RSI; range markets use a mean/STD band with a
 base/tilt stock-cash allocation. It is weight-based and backtest/evidence only.
-See [Adaptive trading profile](profiles/adaptive-trading.md).
+A 2026-12-22 paper-data review found the trend sleeve nearly inactive and the
+extended-window OOS below XLK buy-and-hold; the corrected results and v2
+enhancement roadmap are in the
+[run record](profiles/adaptive-trading-run-2026-12-22.md) and
+[profile doc](profiles/adaptive-trading.md).
 
 ## Research rule
 

@@ -3,6 +3,7 @@
 Layer 1 (dispatcher):
 - TRENDING when abs(SMA_slow slope over lookback) >= threshold.
 - MEAN_REVERSION otherwise.
+- UNKNOWN while the slow SMA / slope is still warming up (stay in cash).
 
 Layer 2A (mean reversion): target stock weight around a base allocation.
 - price < mean - k*std => overweight (buy low)
@@ -28,9 +29,18 @@ def compute_regime(df: pd.DataFrame, fast: int, slow: int, slope_lookback: int, 
     sma_fast = close.rolling(fast).mean()
     sma_slow = close.rolling(slow).mean()
     slope = (sma_slow / sma_slow.shift(slope_lookback) - 1.0).abs()
-    # trending when slow SMA has meaningful slope; flat/noisy => mean reversion
-    trending = slope >= slope_threshold
-    return pd.Series(["trending" if bool(x) else "mean_reversion" for x in trending.fillna(False)], index=df.index)
+    # trending when slow SMA has meaningful slope; flat/noisy => mean reversion.
+    # Until both SMA points exist the slope is undefined; label it "unknown" so
+    # the dispatcher does not silently trade as if it were a range regime.
+    labels = []
+    for value in slope:
+        if pd.isna(value):
+            labels.append("unknown")
+        elif value >= slope_threshold:
+            labels.append("trending")
+        else:
+            labels.append("mean_reversion")
+    return pd.Series(labels, index=df.index)
 
 
 def generate_target_weights(
@@ -89,6 +99,11 @@ def generate_target_weights(
 
         regime = data["regime"].iat[i]
         price = float(close.iat[i])
+
+        if regime == "unknown":
+            # dispatcher warmup: hold the prior target (initially cash)
+            target_weights.append(last_weight)
+            continue
 
         if regime == "mean_reversion":
             # reset trend state when leaving trend regime

@@ -1,7 +1,7 @@
 # Alpaca Trading Knowledge Base
 
 Status: canonical entry point  
-Last reviewed: 2026-12-20
+Last reviewed: 2026-12-22
 
 ## What this is
 
@@ -53,6 +53,7 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 ### Profiles
 - [Strategy 1: TECL SMA crossover](profiles/strategy-1.md)
 - [Adaptive trading (regime + mean-reversion/trend)](profiles/adaptive-trading.md)
+- [Adaptive trading run record (2026-12-22)](profiles/adaptive-trading-run-2026-12-22.md)
 - [MTF RSI Pullback profile](profiles/mtf-rsi-pullback.md)
 
 ### Decision records
@@ -62,10 +63,12 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 - [0004 Isolated MTF profile](decisions/0004-isolated-mtf-profile.md)
 - [0005 Extended window and walk-forward OOS](decisions/0005-walk-forward-oos.md)
 - [0006 Three-stage SMA workflow](decisions/0006-three-stage-sma-workflow.md)
+- [0007 Adaptive v1 freeze, warmup fix and v2 enhancement gate](decisions/0007-adaptive-v1-freeze-and-v2-enhancements.md)
 
 ### Reference
 - [Glossary](glossary.md)
 - Architecture PDF: `docs/Alpaca_End_to_End_Trading_Workflow_v2.pdf`
+- Adaptive trading review PDF: `docs/latex/adaptive_trading_review.pdf`
 - [README](../README.md)
 - [AGENTS.md](../AGENTS.md)
 

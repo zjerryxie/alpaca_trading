@@ -1,7 +1,7 @@
 # Backtest and Evidence
 
 Status: canonical  
-Last reviewed: 2026-12-20  
+Last reviewed: 2026-12-22  
 Source files: `backtest/engine.py`, `backtest/evidence.py`, `backtest/portfolio_engine.py`, `profiles/mtf_rsi_pullback/backtest.py`
 
 ## Summary
@@ -137,6 +137,23 @@ deliberately frozen before `validate` or `paper` uses it.
 - Benchmark alignment uses forward/backward fill and can mask missing days.
 - Root portfolio backtest uses fractional shares; live orders are whole-share.
 - A profile backtest is still experimental until paired with a paper record.
+
+## Warmup, exposure and turnover traps
+
+The 2026-12-22 adaptive review highlighted three traps that apply to any
+profile (see the [run record](profiles/adaptive-trading-run-2026-12-22.md)):
+
+- **Warmup regimes must be explicit.** Do not let an undefined indicator fall
+  through to a default regime. Label warmup `unknown` and hold cash; otherwise
+  the strategy can trade before its own inputs exist.
+- **Report exposure and beta.** A strategy that averages 10–20% invested and is
+  mostly cash can look "defensive" while beating SPY in a falling window, yet
+  trail buy-and-hold of the same asset over a full cycle. Report average target
+  weight, cash fraction and beta next to returns.
+- **Trade counts include maintenance rebalancing.** A weight engine that resets
+  to the exact target every bar can generate hundreds of trades from a handful
+  of signal changes. Add a no-trade band or drift threshold before attributing
+  cost drag to the signal.
 
 ## Recommended workflow
 

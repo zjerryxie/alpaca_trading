@@ -34,6 +34,7 @@ For AI agents and deeper project context, start at
 | TECL crossover workflow (`strategy_1`) | `profiles/strategy_1/` |
 | AI knowledge base | `docs/index.md` |
 | Architecture PDF | `docs/Alpaca_End_to_End_Trading_Workflow_v2.pdf` |
+| Adaptive trading review PDF | `docs/latex/adaptive_trading_review.pdf` |
 
 ## Quick start
 

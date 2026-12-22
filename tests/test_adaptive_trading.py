@@ -7,6 +7,7 @@ import pandas as pd
 
 from profiles.adaptive_trading.backtest import run_backtest, run_evidence
 from profiles.adaptive_trading.config import AdaptiveConfig
+from profiles.adaptive_trading.strategy import generate_target_weights
 
 
 def _frame() -> pd.DataFrame:
@@ -39,3 +40,13 @@ def test_adaptive_evidence_runs():
     result = run_evidence(cfg, data={"XLK": frame, "SPY": frame})
     assert result["in_sample_bars"] + result["out_of_sample_bars"] == len(frame)
     assert len(result["slippage_sweep"]) == 4
+
+
+def test_adaptive_does_not_trade_before_regime_is_defined():
+    frame = _frame()
+    out = generate_target_weights(frame)
+    # regime_slow_window(63) + regime_slope_lookback(10): slope is undefined
+    # for the first 72 bars; the dispatcher must stay in cash until then.
+    assert (out["regime"].iloc[:72] == "unknown").all()
+    assert out["target_weight"].iloc[:72].eq(0.0).all()
+    assert (out["regime"].iloc[72:] != "unknown").all()
