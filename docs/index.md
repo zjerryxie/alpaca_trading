@@ -43,12 +43,13 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 - [Research README](../research/README.md)
 - [Research idea: streaming + VectorBT](../research/ideas/streaming-and-vectorbt.md)
 - [Research idea: adaptive v2](../research/ideas/adaptive-v2.md)
-- [ETF universe](../research/universes/ETF_universe.json)
+- [Shared ETF universe](../core/universes/ETF_universe.json)
 
 ### Core system
 - [Architecture](architecture.md)
 - [Config](config.md)
 - [Data](data.md)
+- [Shared universes](universes.md)
 - [Strategies](strategies.md)
 - [Backtest and evidence](backtest-evidence.md)
 - [Execution safety](execution-safety.md)

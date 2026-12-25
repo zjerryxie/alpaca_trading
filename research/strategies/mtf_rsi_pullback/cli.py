@@ -18,15 +18,23 @@ from research.strategies.mtf_rsi_pullback.config import DEFAULT_UNIVERSE, STARTE
 from research.strategies.mtf_rsi_pullback.data import SIPDataClient, inspect_4h_alignment
 from research.strategies.mtf_rsi_pullback.execution import MTFBracketExecutor
 from research.strategies.mtf_rsi_pullback.strategy import MTFRSIPullbackStrategy
+from core.universes import available_universes, load_universe_symbols
+
+
+def _shared_universe_choices() -> tuple[str, ...]:
+    return tuple(name for name in available_universes() if name not in {"default", "starter"})
 
 
 def _build_config(args: argparse.Namespace) -> MTFRSIPullbackConfig:
     if args.universe == "starter":
         symbols = STARTER_UNIVERSE
-    elif args.symbols:
-        symbols = tuple(s.strip().upper() for s in args.symbols if s.strip())
+    elif args.universe == "default":
+        if args.symbols:
+            symbols = tuple(s.strip().upper() for s in args.symbols if s.strip())
+        else:
+            symbols = DEFAULT_UNIVERSE
     else:
-        symbols = DEFAULT_UNIVERSE
+        symbols = load_universe_symbols(args.universe)
 
     cfg = MTFRSIPullbackConfig(
         symbols=symbols,
@@ -179,7 +187,12 @@ def main() -> None:
         choices=["scan", "backtest", "evidence", "paper", "check-alignment"],
         default="scan",
     )
-    parser.add_argument("--universe", choices=["default", "starter"], default="default")
+    parser.add_argument(
+        "--universe",
+        choices=["default", "starter", *_shared_universe_choices()],
+        default="default",
+        help="Scope for research: legacy default/starter or a shared universe in core/universes",
+    )
     parser.add_argument("--symbols", nargs="+", default=None, help="Override universe symbols")
     parser.add_argument("--feed", choices=["sip", "iex", "delayed_sip"], default="sip")
     parser.add_argument("--adjustment", choices=["all", "split", "dividend", "raw"], default="all")

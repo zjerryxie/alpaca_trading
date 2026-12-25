@@ -48,6 +48,10 @@ Optional flags: `--use-cache` (rehearsal only), `--fast`, `--slow`, `--start`,
 python -m paper_trading.cli --strategy sma --symbols AAPL MSFT SPY --dollars 1000
 ```
 
+`--universe ETF_universe` can replace `--symbols` to use the shared universe
+scope from `core/universes/`; do not combine `--universe` and `--symbols`. A
+full-universe paper run expands order scope, so review caps first.
+
 This refreshes bars, derives the latest SMA signal, submits capped limit
 orders, then reconciles the journal.
 
@@ -79,6 +83,7 @@ All commands write Markdown + JSON performance reports under
 python -m backtest.cli --mode sma --symbols AAPL MSFT SPY
 python -m backtest.cli --mode sma --symbols AAPL --fast 20 --slow 50 --benchmark SPY
 python -m backtest.cli --mode evidence --symbols AAPL MSFT --oos-ratio 0.3 --benchmark SPY
+python -m backtest.cli --mode portfolio --universe ETF_universe --lookback 126 --top-n 3
 ```
 
 Outputs return, final equity, Sharpe, max drawdown, trades, benchmark return,
@@ -113,16 +118,19 @@ See [Strategy 1](profiles/strategy-1.md).
 
 ## Block 3 — Research (staging, not running)
 
-Research is intentionally not a production runner. It holds ideas, experimental
-prototypes and candidate universes. Explore it by reading files, not scheduling
-it:
+Research is intentionally not a production runner. It holds ideas and
+experimental prototypes. Explore it by reading files, not scheduling it:
 
 - `research/README.md` — staging rules and promotion path
 - `research/ideas/` — feasibility studies (streaming/VectorBT, adaptive v2)
 - `research/strategies/` — experimental prototypes (`adaptive_trading`,
   `hybrid_sma_rsi`, `mtf_rsi_pullback`); legacy exploratory CLIs are for
   inspection only and are not production processes
-- `research/universes/ETF_universe.json` — 32-ETF candidate universe
+
+Shared universe scope lives in `core/universes/` and is used by all three blocks:
+`ETF_universe.json` (32 US ETFs) plus the `core.universes` loader. Research
+prototypes can read it with `--universe ETF_universe`; see
+[Shared universes](universes.md).
 
 The adaptive 2026-12-22 review, corrected results, extended-history results and
 v2 roadmap are in the
@@ -146,6 +154,15 @@ it. Use `check-alignment` before trusting a 4H scan in any future promotion.
 8. Compare fills if another paper venue record exists.
 9. Record the paper result before discussing evidence.
 
+## Shared universe scope
+
+- Canonical files: `core/universes/*.json` (default `ETF_universe.json`).
+- Loader/validation: `core/universes/__init__.py`.
+- Paper/backtest multi-symbol CLIs: `--universe ETF_universe` or explicit
+  `--symbols`; never both.
+- Single-symbol workflows use `--universe` to validate `--symbol` when supplied.
+- Do not copy universes into `research/`, `paper_trading/` or `backtest/`.
+
 ## Safety checklist
 
 - [ ] `ALPACA_PAPER=true`
@@ -156,6 +173,7 @@ it. Use `check-alignment` before trusting a 4H scan in any future promotion.
 - [ ] Parameters frozen before OOS reporting
 - [ ] Journal path gitignored
 - [ ] Research code is not wired into paper execution
+- [ ] Universe scope comes from shared `core/universes/` or explicit symbols
 - [ ] No client data or client claims
 
 ## Cache, journals and reports

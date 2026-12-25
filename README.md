@@ -14,13 +14,14 @@ US stocks/ETFs, paper first.
 |---|---|---|---|
 | 1. Paper trading | `paper_trading/` | Forward-looking executable process | Orders + reports in `reports/paper_trading/` |
 | 2. Backtest | `backtest/` | Historical data-driven executable process | Backtest/evidence reports in `reports/backtest/` |
-| 3. Research | `research/` | Staging only — **not running** | Ideas, prototypes, universes, scope notes |
-| Shared core | `core/` | Config, data, contracts, promoted strategies, report writer | Used by blocks 1 and 2 |
+| 3. Research | `research/` | Staging only — **not running** | Ideas, prototypes, scope notes |
+| Shared core | `core/` | Config, data, contracts, **shared universes**, promoted strategies, report writer | Used by all three blocks |
 
-Research ideas include `research/ideas/streaming-and-vectorbt.md`,
-`research/ideas/adaptive-v2.md` and `research/universes/ETF_universe.json`.
-Research prototypes live under `research/strategies/` and are not production
-runners.
+`core/universes/ETF_universe.json` is the shared investment universe that
+defines symbol scope for paper trading, backtests and research. Research ideas
+include `research/ideas/streaming-and-vectorbt.md` and
+`research/ideas/adaptive-v2.md`. Research prototypes live under
+`research/strategies/` and are not production runners.
 
 ## What is here
 
@@ -32,6 +33,7 @@ runners.
 | SMA crossover strategy | `core/strategies/ma_crossover.py` |
 | Equal-weight / momentum portfolios + rebalancer | `core/strategies/portfolio.py` |
 | strategy_1 frozen config | `core/strategy_1_config.py` |
+| Shared universe loader + `ETF_universe.json` | `core/universes/` |
 | Report writer (Markdown + JSON) | `core/reporting.py` |
 | Paper execution process CLI | `paper_trading/cli.py` |
 | Paper runner + reports | `paper_trading/runner.py` |
@@ -43,7 +45,7 @@ runners.
 | Next-bar-open backtest (+ benchmark, alpha/beta) | `backtest/engine.py` |
 | Multi-symbol portfolio backtest | `backtest/portfolio_engine.py` |
 | OOS split, slippage sweep, evidence | `backtest/evidence.py` |
-| Research staging (ideas/prototypes/universes) | `research/` |
+| Research staging (ideas/prototypes) | `research/` |
 | AI knowledge base | `docs/index.md` |
 | Architecture PDF | `docs/Alpaca_End_to_End_Trading_Workflow_v2.pdf` |
 | Adaptive trading review PDF | `docs/latex/adaptive_trading_review.pdf` |
@@ -60,6 +62,7 @@ pip install -r requirements.txt
 python -m backtest.cli --mode sma --symbols AAPL MSFT SPY
 python -m backtest.cli --mode evidence --symbols AAPL MSFT --oos-ratio 0.3 --benchmark SPY
 python -m backtest.cli --mode portfolio --symbols AAPL MSFT NVDA --lookback 126 --top-n 2 --rebalance-every 5
+python -m backtest.cli --mode portfolio --universe ETF_universe --lookback 126 --top-n 3
 python -m backtest.cli --mode strategy1-validate --symbol XLK --folds 5
 
 # Block 1 — forward paper execution (reports under reports/paper_trading/)
@@ -88,6 +91,8 @@ broker is constructed. Paper processes validate config at startup.
   idea can be ported to `myInvestment` with a different adapter.
 - `research/` is staging only. Do not wire research ideas directly into
   `paper_trading/` or bypass the backtest evidence gate.
+- Universe scope lives once in `core/universes/` and is shared by paper trading,
+  backtest and research; do not create per-block copies.
 
 ## Execution safety
 

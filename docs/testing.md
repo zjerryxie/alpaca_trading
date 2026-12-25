@@ -20,6 +20,7 @@ paths; they should not make network calls or require live credentials.
 |---|---|
 | `test_config.py` | Paper default, live phrase requirement, missing credentials |
 | `test_reporting.py` | Markdown + JSON report artifacts, backtest/paper CLI report writing and `--no-report` |
+| `test_universes.py` | Shared `core/universes` loader and paper/backtest/research scope integration |
 | `test_strategy.py` | SMA crossover directionality |
 | `test_backtest.py` | Signal at close fills at next open; flat without signals |
 | `test_evidence.py` | OOS split, slippage sweep, benchmark/excess/beta, fill comparison |
@@ -54,7 +55,8 @@ When changing any of these, add or update a test in the same change:
 - idempotency or reconciliation,
 - signal timing / next-bar-open behavior,
 - OOS splitting or slippage modeling,
-- strategy contracts.
+- strategy contracts,
+- shared universe loading or CLI scope resolution.
 
 Do not mock away a safety invariant just to make a test pass. If a fake makes a
 guard impossible to exercise, test the guard directly.

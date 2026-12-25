@@ -22,8 +22,9 @@ numbers, IBKR Gateway code, multi-client state, or client reports here.
 
 ## Layout — three operational blocks plus shared core
 
-- `core/` — shared config, data downloader/cache, contracts, promoted strategy
-  implementations, strategy_1 config and report writer. Not a process block.
+- `core/` — shared config, data downloader/cache, contracts, shared
+  universes (`core/universes/`), promoted strategy implementations, strategy_1
+  config and report writer. Not a process block.
 - `paper_trading/` — **Block 1: forward-looking paper trading process**. Refreshes
   bars, derives latest signals, submits capped limit orders through the broker
   adapter, reconciles the journal, and writes performance reports under
@@ -32,9 +33,11 @@ numbers, IBKR Gateway code, multi-client state, or client reports here.
   historical backtests/evidence/walk-forward on cached or fetched data and
   writes performance reports under `reports/backtest/`.
 - `research/` — **Block 3: staging, not running**. Ideas, new strategy
-  prototypes, new data/scope notes and universes. Nothing here is scheduled or
-  wired into production runners. Includes `research/ideas/streaming-and-vectorbt.md`
-  and `research/universes/ETF_universe.json`.
+  prototypes and new data/scope notes. Nothing here is scheduled or wired into
+  production runners. Includes `research/ideas/streaming-and-vectorbt.md`.
+- **Shared universe scope** — `core/universes/` (e.g. `ETF_universe.json`) is
+  the single source of truth for symbol scope across paper trading, backtest
+  and research. Do not duplicate universe definitions in a block.
 - `tests/`, `docs/` — verification and knowledge base.
 
 ## Knowledge base

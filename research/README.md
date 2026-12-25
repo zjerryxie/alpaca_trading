@@ -12,10 +12,12 @@ backtest evidence path until it is promoted through the gates below.
 - `strategies/` — experimental strategy prototypes kept for review
   (`adaptive_trading`, `hybrid_sma_rsi`, `mtf_rsi_pullback`). Their CLIs are
   exploratory only and must not be treated as production runners.
-- `universes/` — candidate investment universes, including
-  `ETF_universe.json` (32 US ETFs).
 - New data and scope proposals that are not yet justified or tested belong in
   `ideas/` until promoted.
+
+Shared investment universes (including `ETF_universe.json`) live in
+`core/universes/` and are used by all three blocks. Research proposes changes
+there, not in a research-local copy.
 
 ## Promotion path
 

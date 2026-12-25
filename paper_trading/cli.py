@@ -17,12 +17,20 @@ from core.strategy_1_config import (
     SLOW_WINDOW_3_MONTHS,
     Strategy1Config,
 )
+from core.universes import ensure_symbol_in_universe, resolve_symbols
 from paper_trading.runner import run_sma_paper, run_strategy1_paper
+
+DEFAULT_SYMBOLS = ("AAPL", "MSFT", "SPY")
 
 
 def _strategy1_config(args: argparse.Namespace) -> Strategy1Config:
+    symbol = (
+        ensure_symbol_in_universe(args.symbol, args.universe)
+        if args.universe
+        else args.symbol
+    )
     cfg = Strategy1Config(
-        symbol=args.symbol,
+        symbol=symbol,
         benchmark_symbol=args.benchmark,
         fast_window=args.fast if args.fast is not None else FAST_WINDOW_2_WEEKS,
         slow_window=args.slow if args.slow is not None else SLOW_WINDOW_3_MONTHS,
@@ -47,8 +55,13 @@ def build_parser() -> argparse.ArgumentParser:
         default="sma",
         help="Promoted strategy to run in paper mode",
     )
-    parser.add_argument("--symbols", nargs="+", default=["AAPL", "MSFT", "SPY"])
+    parser.add_argument("--symbols", nargs="+", default=None)
     parser.add_argument("--symbol", default="TECL", help="Single symbol for strategy_1")
+    parser.add_argument(
+        "--universe",
+        default=None,
+        help="Use a shared universe from core/universes (e.g. ETF_universe) as the symbol scope",
+    )
     parser.add_argument("--benchmark", default=settings.benchmark_symbol)
     parser.add_argument("--fast", type=int, default=None)
     parser.add_argument("--slow", type=int, default=None)
@@ -82,16 +95,25 @@ def main(argv: list[str] | None = None) -> None:
             )
             report_name = "strategy_1"
         else:
+            symbols = list(
+                resolve_symbols(
+                    universe=args.universe,
+                    symbols=args.symbols,
+                    default=DEFAULT_SYMBOLS,
+                )
+            )
             fast = args.fast if args.fast is not None else 20
             slow = args.slow if args.slow is not None else 50
             output = run_sma_paper(
-                [s.upper() for s in args.symbols],
+                symbols,
                 fast=fast,
                 slow=slow,
                 order_dollars=args.dollars,
                 compare_ibkr=args.compare_ibkr,
             )
             report_name = "sma"
+        if args.universe:
+            output.payload["universe"] = args.universe
     except (ValueError, RuntimeError) as exc:
         print(f"Error: {exc}")
         raise SystemExit(1) from exc

@@ -21,12 +21,15 @@ from core.strategy_1_config import (
     SLOW_WINDOW_3_MONTHS,
     Strategy1Config,
 )
+from core.universes import ensure_symbol_in_universe, resolve_symbols
 from backtest.runner import (
     run_evidence_mode,
     run_portfolio,
     run_sma_backtest,
     run_strategy1_workflow,
 )
+
+DEFAULT_SYMBOLS = ("AAPL", "MSFT", "SPY")
 
 STRATEGY1_MODES = {
     "strategy1": "backtest",
@@ -37,8 +40,13 @@ STRATEGY1_MODES = {
 
 
 def _strategy1_config(args: argparse.Namespace) -> Strategy1Config:
+    symbol = (
+        ensure_symbol_in_universe(args.symbol, args.universe)
+        if args.universe
+        else args.symbol
+    )
     cfg = Strategy1Config(
-        symbol=args.symbol,
+        symbol=symbol,
         benchmark_symbol=args.benchmark,
         fast_window=args.fast if args.fast is not None else FAST_WINDOW_2_WEEKS,
         slow_window=args.slow if args.slow is not None else SLOW_WINDOW_3_MONTHS,
@@ -62,8 +70,13 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["sma", "evidence", "portfolio", *STRATEGY1_MODES],
         default="sma",
     )
-    parser.add_argument("--symbols", nargs="+", default=["AAPL", "MSFT", "SPY"])
+    parser.add_argument("--symbols", nargs="+", default=None)
     parser.add_argument("--symbol", default="TECL", help="Single symbol for strategy1 modes")
+    parser.add_argument(
+        "--universe",
+        default=None,
+        help="Use a shared universe from core/universes (e.g. ETF_universe) as the symbol scope",
+    )
     parser.add_argument("--benchmark", default=settings.benchmark_symbol)
     parser.add_argument("--fast", type=int, default=None)
     parser.add_argument("--slow", type=int, default=None)
@@ -92,33 +105,56 @@ def main(argv: list[str] | None = None) -> None:
                 cfg, STRATEGY1_MODES[args.mode], use_cache=args.use_cache
             )
         elif args.mode == "sma":
+            symbols = list(
+                resolve_symbols(
+                    universe=args.universe,
+                    symbols=args.symbols,
+                    default=DEFAULT_SYMBOLS,
+                )
+            )
             fast = args.fast if args.fast is not None else 20
             slow = args.slow if args.slow is not None else 50
             output = run_sma_backtest(
-                [s.upper() for s in args.symbols],
+                symbols,
                 fast=fast,
                 slow=slow,
                 benchmark=args.benchmark,
             )
         elif args.mode == "evidence":
+            symbols = list(
+                resolve_symbols(
+                    universe=args.universe,
+                    symbols=args.symbols,
+                    default=DEFAULT_SYMBOLS,
+                )
+            )
             fast = args.fast if args.fast is not None else 20
             slow = args.slow if args.slow is not None else 50
             output = run_evidence_mode(
-                [s.upper() for s in args.symbols],
+                symbols,
                 fast=fast,
                 slow=slow,
                 benchmark=args.benchmark,
                 oos_ratio=args.oos_ratio,
             )
         else:
+            symbols = list(
+                resolve_symbols(
+                    universe=args.universe,
+                    symbols=args.symbols,
+                    default=DEFAULT_SYMBOLS,
+                )
+            )
             output = run_portfolio(
-                [s.upper() for s in args.symbols],
+                symbols,
                 lookback=args.lookback,
                 top_n=args.top_n,
                 benchmark=args.benchmark,
                 rebalance_every=args.rebalance_every,
                 use_bil=args.use_bil,
             )
+        if args.universe:
+            output.payload["universe"] = args.universe
     except (ValueError, RuntimeError) as exc:
         print(f"Error: {exc}")
         print("Add paper Alpaca keys to .env, or use --use-cache if bars are cached.")

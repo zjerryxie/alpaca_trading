@@ -13,8 +13,8 @@ library:
 |---|---|---|---|---|
 | 1. Paper trading | `paper_trading/` | Forward-looking, executable | Refresh bars, derive latest signals, submit paper limit orders, reconcile, report | Hold research prototypes or bypass broker safety |
 | 2. Backtest | `backtest/` | Historical, executable | Run backtests/evidence/walk-forward, write performance reports | Submit orders |
-| 3. Research | `research/` | Staging, **not running** | Ideas, prototypes, new universe/data/scope proposals | Be scheduled or wired into operational runners |
-| Shared core | `core/` | Library | Config, data, contracts, promoted strategies, reporting | Submit orders directly |
+| 3. Research | `research/` | Staging, **not running** | Ideas, prototypes, new data/scope proposals | Be scheduled or wired into operational runners |
+| Shared core | `core/` | Library | Config, data, contracts, shared universe scope, promoted strategies, reporting | Submit orders directly |
 
 Strategies emit intents; broker adapters execute them. The same strategy
 contract can later be ported to `myInvestment` with a different adapter.
@@ -28,6 +28,7 @@ core/
   contracts.py           BaseStrategy / PortfolioStrategy / TargetWeights
   strategies/            promoted SMA + portfolio strategies
   strategy_1_config.py   frozen strategy_1 configuration
+  universes/             shared universe loader + JSON scope files (e.g. ETF_universe.json)
   reporting.py           Markdown + JSON report writer
 
 paper_trading/
@@ -51,7 +52,6 @@ research/
   README.md              staging rules and promotion path
   ideas/                 feasibility studies (e.g. streaming/VectorBT, adaptive v2)
   strategies/            experimental prototypes (not production runners)
-  universes/             candidate universes (e.g. ETF_universe.json)
 ```
 
 ## Data flows
@@ -60,6 +60,7 @@ research/
 
 ```text
 .env -> core/config.py -> paper_trading/cli.py
+  <- core/universes/ (shared symbol scope; --universe or --symbols)
   -> core/data.py (fresh closed bars)
   -> promoted strategy in core/
   -> paper_trading/runner.py
@@ -84,14 +85,22 @@ prototypes. Reports are gitignored runtime artifacts.
 ### Block 3 — Research (staging, not running)
 
 ```text
+core/universes/       shared symbol scope used by all three blocks
 research/ideas/       proposals and feasibility studies
 research/strategies/  experimental prototypes (exploratory only)
-research/universes/   candidate universes
 ```
 
 Research has no production entrypoint and is not scheduled. Promotion requires
 freezing a design, running historical evidence in `backtest/`, and only then
 adding a paper integration in `paper_trading/`.
+
+## Shared universe scope
+
+`core/universes/` is the single source of truth for symbol scope. Paper trading
+and backtest accept `--universe <Name>` (or explicit `--symbols`), research
+prototypes can use the same universe as their scan/validation scope, and
+single-symbol workflows validate against it when `--universe` is supplied.
+Universe files are not duplicated per block. See [Shared universes](universes.md).
 
 ## Broker boundary
 
@@ -123,6 +132,7 @@ decision-grade result belongs in `myInvestment` with the IBKR data/cost model.
 - No market orders for live.
 - No parameter tuning on the same window used to report performance.
 - Keep research separate from `paper_trading/` and `backtest/`.
+- Keep universe scope shared in `core/universes/`, not copied per block.
 - Keep data, strategy, backtest and execution modules separate.
 
 ## Verification
