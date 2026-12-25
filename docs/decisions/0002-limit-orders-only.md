@@ -2,7 +2,7 @@
 
 Status: accepted  
 Date: 2026-12-20  
-Source files: `execution/alpaca_broker.py`, `profiles/mtf_rsi_pullback/execution.py`
+Source files: `paper_trading/execution/broker.py`, `research/strategies/mtf_rsi_pullback/execution.py`
 
 ## Decision
 

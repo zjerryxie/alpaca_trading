@@ -2,12 +2,12 @@
 
 Status: accepted for experimentation  
 Date: 2026-12-20  
-Source files: `profiles/strategy_1/`, `tests/test_strategy_1.py`
+Source files: `core/strategy_1_config.py`, `backtest/strategy_1.py`, `tests/test_strategy_1.py`
 
 ## Decision
 
-`strategy_1` now defaults to a 2018-01-01 → 2026-12-18 window and adds
-`--mode walk-forward`. The model parameters stay frozen at fast `10`, slow `63`,
+`strategy_1` now defaults to a 2018-01-01 → 2026-12-18 window and adds a
+walk-forward OOS mode (currently `python -m backtest.cli --mode strategy1-validate`). The model parameters stay frozen at fast `10`, slow `63`,
 5 bps slippage and 30% OOS tail. The OOS tail is divided into `--folds` equal
 expanding folds (default 5). Each fold inherits the position held at its split
 open but is funded with fresh capital.
@@ -29,7 +29,9 @@ frozen decision record first.
 - Default window start moves from 2026-01-01 to 2018-01-01 in both config and
   CLI.
 - New `run_strategy_1_walk_forward()` and `format_walk_forward_report()`.
-- New CLI mode `walk-forward` with `--folds` (default 5).
+- New walk-forward CLI mode with `--folds` (default 5); after the block reorg
+  this is `--mode strategy1-validate` (the internal dispatcher still accepts
+  `walk-forward` as an alias).
 - Each fold is compared with SPY and with buy-and-hold of the same ETF, using
   the same entry slippage and capital.
 - Cross-fold 0/5/10/25 bps sweep reports the mean OOS return at each level.

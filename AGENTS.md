@@ -11,20 +11,31 @@ numbers, IBKR Gateway code, multi-client state, or client reports here.
 - **Paper first.** `ALPACA_PAPER=true` is the default. Live requires both
   `ALPACA_PAPER=false` and `ALPACA_ALLOW_LIVE=I_UNDERSTAND_LIVE_TRADING`.
 - **No secrets in the repo.** Credentials live only in `.env`; `.env` is ignored.
-- **No market orders.** The current root and profile execution paths use limit
-  orders / marketable limits. Do not add a market-order path. Live still requires
-  idempotency, an order journal and reconciliation before it can be considered.
+- **No market orders.** The paper execution paths use limit orders / marketable
+  limits. Do not add a market-order path. Live still requires idempotency, an
+  order journal and reconciliation before it can be considered.
 - **Per-order and per-position dollar caps** are mandatory and must fail closed.
 - **Do not mix broker code with strategy code.** Strategies emit target positions
   or signals; the broker adapter executes.
 - **No client claims.** This repository is a personal research/paper project, not
   a fund, not a track record.
 
-## Layout
+## Layout — three operational blocks plus shared core
 
-`config.py` (env/caps) · `data/` (Alpaca bars) · `strategies/` (signals) ·
-`backtest/` (next-bar open) · `execution/` (Alpaca paper wrapper) · `main.py` (CLI) ·
-`profiles/` (isolated strategy profiles) · `docs/` (AI knowledge base).
+- `core/` — shared config, data downloader/cache, contracts, promoted strategy
+  implementations, strategy_1 config and report writer. Not a process block.
+- `paper_trading/` — **Block 1: forward-looking paper trading process**. Refreshes
+  bars, derives latest signals, submits capped limit orders through the broker
+  adapter, reconciles the journal, and writes performance reports under
+  `reports/paper_trading/`.
+- `backtest/` — **Block 2: backward-looking historical process**. Runs
+  historical backtests/evidence/walk-forward on cached or fetched data and
+  writes performance reports under `reports/backtest/`.
+- `research/` — **Block 3: staging, not running**. Ideas, new strategy
+  prototypes, new data/scope notes and universes. Nothing here is scheduled or
+  wired into production runners. Includes `research/ideas/streaming-and-vectorbt.md`
+  and `research/universes/ETF_universe.json`.
+- `tests/`, `docs/` — verification and knowledge base.
 
 ## Knowledge base
 
@@ -45,14 +56,14 @@ Do not tune SMA windows on the same data used to report the result.
 
 ## SMA workflow (strategy_1)
 
-Run the three stages in order; do not skip the freeze boundary:
+Run the stages in order; do not skip the freeze boundary:
 
-1. **Research (IS only)** — `python -m profiles.strategy_1.cli --mode research --symbol XLK --use-cache`.
+1. **Research staging / IS only** — `python -m backtest.cli --mode strategy1-research --symbol XLK --use-cache`.
    Diagnostic parameter search on in-sample bars only. Never writes config. Not evidence.
-2. **Freeze** — copy chosen params into `profiles/strategy_1/config.py` (or explicit args) and record a decision doc. Do this only on IS evidence.
-3. **Validate (OOS, frozen)** — `python -m profiles.strategy_1.cli --mode validate --symbol XLK --folds 5 --use-cache` (alias `walk-forward`).
-   Also run `--mode evidence` for single-split + slippage sweep.
-4. **Paper (execution, frozen)** — `python -m profiles.strategy_1.cli --mode paper --symbol XLK --dollars 1000`.
-   Paper only, limit orders only, capped, idempotent, journaled. Reconcile after submission.
+2. **Freeze** — copy chosen params into `core/strategy_1_config.py` (or explicit args) and record a decision doc. Do this only on IS evidence.
+3. **Validate (OOS, frozen)** — `python -m backtest.cli --mode strategy1-validate --symbol XLK --folds 5 --use-cache`.
+   Also run `--mode strategy1-evidence` for single-split + slippage sweep.
+4. **Paper (execution, frozen)** — `python -m paper_trading.cli --strategy strategy_1 --symbol XLK --dollars 1000`.
+   Paper only, limit orders only, capped, idempotent, journaled. Reconcile after submission and read the generated report.
 
 If parameters change after seeing OOS, the OOS is contaminated: discard it and use a new holdout. Use the `sma-workflow` skill for the detailed checklist.

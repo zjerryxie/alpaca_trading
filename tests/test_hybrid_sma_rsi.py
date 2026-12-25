@@ -5,9 +5,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from profiles.hybrid_sma_rsi.backtest import run_backtest, run_evidence
-from profiles.hybrid_sma_rsi.config import HybridSMARSIConfig
-from profiles.hybrid_sma_rsi.strategy import HybridSMARSI
+from research.strategies.hybrid_sma_rsi.backtest import run_backtest, run_evidence
+from research.strategies.hybrid_sma_rsi.config import HybridSMARSIConfig
+from research.strategies.hybrid_sma_rsi.strategy import HybridSMARSI
 
 
 def _frame() -> pd.DataFrame:

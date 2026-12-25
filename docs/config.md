@@ -1,13 +1,13 @@
 # Config
 
 Status: canonical  
-Last reviewed: 2026-12-20  
-Source files: `config.py`, `main.py`, `.gitignore`, `.clineignore`
+Last reviewed: 2026-12-25  
+Source files: `core/config.py`, `backtest/cli.py`, `paper_trading/cli.py`, `.gitignore`, `.clineignore`
 
 ## Summary
 
 All account-level settings come from environment variables, normally loaded
-from a gitignored `.env`. `config.py` contains no credentials. `TradingConfig`
+from a gitignored `.env`. `core/config.py` contains no credentials. `TradingConfig`
 is frozen, and `settings` is the module-level instance used across the project.
 
 There is no tracked `.env.example` in the current working tree. Create `.env`
@@ -58,17 +58,19 @@ ALPACA_ALLOW_LIVE=I_UNDERSTAND_LIVE_TRADING
 ```
 
 The gate exists in both `config.validate()` and
-`execution.alpaca_broker.AlpacaBroker._assert_paper_gate()`. The second check is
+`paper_trading.execution.broker.AlpacaBroker._assert_paper_gate()`. The second check is
 defence in depth: a misconfigured process cannot silently route real money.
 
 ## Loading behavior
 
-`config.py` calls `load_dotenv()` at import time. If `python-dotenv` is absent,
+`core/config.py` calls `load_dotenv()` at import time. If `python-dotenv` is absent,
 a no-op fallback is used. A `PermissionError` from `load_dotenv()` is tolerated
 so tests and restricted environments can still import the module.
 
-`main.py` calls `settings.validate()` before parsing CLI arguments. Therefore
-even a cached backtest needs valid credentials present in the environment.
+`paper_trading/cli.py` calls `settings.validate()` at startup, so paper commands
+require valid credentials. `backtest/cli.py` does not validate credentials up
+front: cached or injected data can run without keys; fetching missing data or
+constructing the paper broker validates config and requires `.env`.
 
 ## Secret hygiene
 
@@ -77,8 +79,8 @@ even a cached backtest needs valid credentials present in the environment.
   ignored. See `.gitignore` and `.clineignore`.
 - Do not put API keys, secret keys, account numbers or client identifiers in
   docs, tests, fixtures or commits.
-- The profile-local journal and cache are ignored via `profiles/*/logs/` and
-  `profiles/*/data/*.parquet` patterns.
+- The profile-local journal and cache are ignored via `research/**/logs/` and
+  `research/**/data/*.parquet` patterns.
 
 ## Related
 

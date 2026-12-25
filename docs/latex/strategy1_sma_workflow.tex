@@ -57,24 +57,24 @@ The 10/63 values were pre-existing frozen defaults. They were not changed after 
 \subsection{Stage 1: Research (IS only, diagnostic)}
 Command:
 \begin{verbatim}
-python -m profiles.strategy_1.cli --mode research --symbol XLK --use-cache
+python -m backtest.cli --mode strategy1-research --symbol XLK --use-cache
 \end{verbatim}
 Research searches a small grid (fast 5/10/15/20, slow 40/50/63/100/126) on in-sample bars only and ranks by IS Sharpe. It reports the best IS candidate and the currently frozen config. It reserves the OOS tail and never writes config. Output is \emph{not} evidence.
 
 \subsection{Stage 2: Validation (OOS, frozen)}
 Commands:
 \begin{verbatim}
-python -m profiles.strategy_1.cli --mode validate --symbol XLK --folds 5 --use-cache
-python -m profiles.strategy_1.cli --mode evidence --symbol XLK --use-cache
+python -m backtest.cli --mode strategy1-validate --symbol XLK --folds 5 --use-cache
+python -m backtest.cli --mode strategy1-evidence --symbol XLK --use-cache
 \end{verbatim}
 Validation runs walk-forward OOS folds with frozen parameters. Each fold inherits the split-time position state but is funded with fresh capital so percentage metrics are comparable. Evidence also reports a single IS/OOS split and an OOS slippage sweep. No parameter changes are allowed in this stage.
 
 \subsection{Stage 3: Paper execution (frozen)}
 Command:
 \begin{verbatim}
-python -m profiles.strategy_1.cli --mode paper --symbol XLK --dollars 1000
+python -m paper_trading.cli --strategy strategy_1 --symbol XLK --dollars 1000
 \end{verbatim}
-Paper mode refreshes latest bars, computes the frozen SMA target, and submits only capped limit orders through \texttt{AlpacaBroker}. Orders are idempotent and journaled to \texttt{profiles/strategy\_1/logs/orders.jsonl}. A \texttt{hold} decision is a valid safe outcome.
+Paper mode refreshes latest bars, computes the frozen SMA target, and submits only capped limit orders through \texttt{AlpacaBroker}. Orders are idempotent and journaled to \texttt{logs/strategy\_1/orders.jsonl}. A \texttt{hold} decision is a valid safe outcome.
 
 \section{Run record (XLK, 2026-12-20)}
 \subsection{Data actually used}

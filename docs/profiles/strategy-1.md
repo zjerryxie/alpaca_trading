@@ -1,8 +1,8 @@
 # Strategy 1: TECL Single-ETF SMA Crossover
 
 Status: active research workflow, paper-capable (Alpaca paper only)  
-Last reviewed: 2026-12-20  
-Source files: `profiles/strategy_1/`
+Last reviewed: 2026-12-25  
+Source files: `core/strategy_1_config.py`, `backtest/strategy_1.py`, `paper_trading/strategy_1.py`
 
 ## Summary
 
@@ -60,21 +60,22 @@ included.
 ## CLI
 
 ```bash
-python -m profiles.strategy_1.cli --mode research --symbol XLK
-python -m profiles.strategy_1.cli --mode validate --symbol XLK --folds 5
-python -m profiles.strategy_1.cli --mode evidence --symbol XLK
-python -m profiles.strategy_1.cli --mode paper --symbol XLK --dollars 1000
-python -m profiles.strategy_1.cli --mode check-data
-python -m profiles.strategy_1.cli --use-cache
+python -m backtest.cli --mode strategy1-research --symbol XLK
+python -m backtest.cli --mode strategy1-validate --symbol XLK --folds 5
+python -m backtest.cli --mode strategy1-evidence --symbol XLK
+python -m paper_trading.cli --strategy strategy_1 --symbol XLK --dollars 1000
+python -m backtest.cli --mode strategy1 --use-cache
+python -m backtest.cli --mode strategy1-validate --use-cache
 ```
 
-`walk-forward` remains an alias for `validate`. `backtest` remains a single
-full-window diagnostic.
+The CLI names are `strategy1-validate` and `strategy1-research`; internally
+`run_strategy1_workflow()` still accepts `validate` and `walk-forward` as
+aliases. `strategy1` remains a single full-window diagnostic.
 
 Useful overrides:
 
 ```bash
-python -m profiles.strategy_1.cli \
+python -m backtest.cli --mode strategy1 \
   --symbol TECL \
   --benchmark SPY \
   --fast 10 \
@@ -83,21 +84,24 @@ python -m profiles.strategy_1.cli \
   --end 2026-12-18 \
   --capital 10000 \
   --slippage-bps 5
+
+python -m paper_trading.cli --strategy strategy_1 \
+  --symbol TECL --dollars 1000
 ```
 
-`check-data` shows how many bars are available. `research` ranks IS candidates;
-it does not evaluate OOS and does not write config. `validate` is walk-forward
-OOS on frozen parameters. `evidence` is the single-split IS/OOS report with a
-slippage sweep. `paper` submits only limit orders through the broker adapter
-and uses the isolated journal.
+`research` ranks IS candidates; it does not evaluate OOS and does not write
+config. `validate` is walk-forward OOS on frozen parameters. `evidence` is the
+single-split IS/OOS report with a slippage sweep. `paper` submits only limit
+orders through the broker adapter and uses the isolated journal
+(`logs/strategy_1/orders.jsonl`).
 
 ## Out-of-sample evidence
 
-`--mode evidence` reserves the tail fraction of the window for OOS testing.
+`--mode strategy1-evidence` reserves the tail fraction of the window for OOS testing.
 
 ```bash
-python -m profiles.strategy_1.cli --mode evidence --symbol TECL --oos-ratio 0.30
-python -m profiles.strategy_1.cli --mode evidence --symbol XLK --oos-ratio 0.30
+python -m backtest.cli --mode strategy1-evidence --symbol TECL --oos-ratio 0.30
+python -m backtest.cli --mode strategy1-evidence --symbol XLK --oos-ratio 0.30
 ```
 
 Defaults:
@@ -112,7 +116,7 @@ Defaults:
 
 ## Research stage (IS only)
 
-`--mode research` searches a small grid of fast/slow SMA windows on the IS slice
+`--mode strategy1-research` searches a small grid of fast/slow SMA windows on the IS slice
 only. The default research grid is fast `5,10,15,20` and slow `40,50,63,100,126`.
 It ranks candidates by IS Sharpe and prints top candidates, rejected candidates,
 the best IS candidate and the currently frozen configuration.
@@ -126,7 +130,7 @@ the best IS candidate and the currently frozen configuration.
 
 ## Walk-forward validation (OOS)
 
-`--mode validate` (alias: `walk-forward`) keeps the parameters frozen and splits the OOS tail into
+`--mode strategy1-validate` keeps the parameters frozen and splits the OOS tail into
 `--folds` equal, expanding folds (default 5).
 
 - The IS window grows by one fold at a time; the OOS folds never overlap.
@@ -165,15 +169,14 @@ By default the workflow fetches exact-window daily bars from Alpaca and caches
 them under:
 
 ```text
-profiles/strategy_1/data/{SYMBOL}_1Day.parquet
+data/strategy_1/{SYMBOL}_1Day.parquet
 ```
 
 With `--use-cache`, it reads those cached files. If all bars are cached, no
 Alpaca credentials are needed. If data is missing, it fetches from Alpaca, which
 requires `.env` credentials.
 
-The cache path is already gitignored by the existing
-`profiles/*/data/*.parquet` rule.
+The cache path is gitignored by the `data/*.parquet` rule.
 
 ## Engine behavior
 

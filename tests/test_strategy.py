@@ -1,6 +1,6 @@
 import pandas as pd
 
-from strategies.ma_crossover import MovingAverageCrossover
+from core.strategies.ma_crossover import MovingAverageCrossover
 
 
 def test_sma_crossover_signals_are_directional():

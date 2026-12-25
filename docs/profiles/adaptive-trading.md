@@ -2,7 +2,7 @@
 
 Status: experimental research workflow, paper-data backtest/evidence only (no order submission)  
 Last reviewed: 2026-12-22  
-Source files: `profiles/adaptive_trading/`  
+Source files: `research/strategies/adaptive_trading/`  
 Run record: [2026-12-22 XLK run](adaptive-trading-run-2026-12-22.md)  
 PDF: [adaptive_trading_review.pdf](../latex/adaptive_trading_review.pdf)
 
@@ -102,13 +102,13 @@ effectively dormant.
 
 ```bash
 # data check (uses cached bars; downloads via Alpaca paper keys if needed)
-python -m profiles.adaptive_trading.cli --mode check-data --symbol XLK --use-cache
+python -m research.strategies.adaptive_trading.cli --mode check-data --symbol XLK --use-cache
 
 # full-window backtest
-python -m profiles.adaptive_trading.cli --mode backtest --symbol XLK --use-cache
+python -m research.strategies.adaptive_trading.cli --mode backtest --symbol XLK --use-cache
 
 # out-of-sample evidence + slippage sweep
-python -m profiles.adaptive_trading.cli --mode evidence --symbol XLK --use-cache
+python -m research.strategies.adaptive_trading.cli --mode evidence --symbol XLK --use-cache
 ```
 
 Useful flags:

@@ -1,68 +1,101 @@
 # Architecture
 
 Status: canonical  
-Last reviewed: 2026-12-20  
-Source files: `main.py`, `config.py`, `data/`, `strategies/`, `backtest/`, `execution/`, `profiles/`
+Last reviewed: 2026-12-25  
+Source files: `core/`, `paper_trading/`, `backtest/`, `research/`
 
 ## Summary
 
-The project is deliberately layered. Strategies emit intents; broker adapters
-execute them. Data and backtest layers do not submit orders. The same strategy
+The repository is split into **three operational blocks** plus a shared `core/`
+library:
+
+| Block | Location | Mode | Responsibility | Must not do |
+|---|---|---|---|---|
+| 1. Paper trading | `paper_trading/` | Forward-looking, executable | Refresh bars, derive latest signals, submit paper limit orders, reconcile, report | Hold research prototypes or bypass broker safety |
+| 2. Backtest | `backtest/` | Historical, executable | Run backtests/evidence/walk-forward, write performance reports | Submit orders |
+| 3. Research | `research/` | Staging, **not running** | Ideas, prototypes, new universe/data/scope proposals | Be scheduled or wired into operational runners |
+| Shared core | `core/` | Library | Config, data, contracts, promoted strategies, reporting | Submit orders directly |
+
+Strategies emit intents; broker adapters execute them. The same strategy
 contract can later be ported to `myInvestment` with a different adapter.
 
-## Layers
-
-| Layer | Location | Responsibility | Must not do |
-|---|---|---|---|
-| Config / safety | `config.py` | Env vars, caps, paper/live gate | Hold credentials in source |
-| Market data | `data/downloader.py` | Alpaca bars + Parquet cache | Submit orders |
-| Strategy | `strategies/` | Signals or target weights | Talk to a broker |
-| Backtest | `backtest/` | Next-bar-open simulation, evidence | Submit orders |
-| Execution | `execution/` | Alpaca paper wrapper, journal, reconciliation | Contain strategy logic |
-| CLI | `main.py` | Root workflows | Bypass `settings.validate()` |
-| Profiles | `profiles/` | Isolated strategy-specific stack | Leak client/multi-account concerns |
-
-## Root data flow
+## Layout
 
 ```text
-.env -> config.py -> main.py
-                       |
-                       +-> data/downloader.py -> data/*.parquet
-                       +-> strategies/ -> signals or target weights
-                       +-> backtest/ -> reports / evidence
-                       +-> execution/alpaca_broker.py -> Alpaca paper
-                                      -> execution/order_journal.py
+core/
+  config.py              env/caps/paper-live gate
+  data.py                Alpaca historical bars + Parquet cache
+  contracts.py           BaseStrategy / PortfolioStrategy / TargetWeights
+  strategies/            promoted SMA + portfolio strategies
+  strategy_1_config.py   frozen strategy_1 configuration
+  reporting.py           Markdown + JSON report writer
+
+paper_trading/
+  cli.py                 python -m paper_trading.cli
+  runner.py              forward execution + report payloads
+  strategy_1.py          strategy_1 paper executor
+  execution/
+    broker.py            AlpacaBroker (limit-only, capped, journalled)
+    journal.py           append-only order journal
+    fills.py             Alpaca-vs-IBKR CSV fill comparison
+
+backtest/
+  cli.py                 python -m backtest.cli
+  runner.py              SMA/evidence/portfolio/strategy_1 runners
+  engine.py              next-bar-open single-symbol engine
+  portfolio_engine.py    weight-target portfolio engine
+  evidence.py            OOS split, benchmark, slippage sweep
+  strategy_1.py          strategy_1 historical workflows
+
+research/
+  README.md              staging rules and promotion path
+  ideas/                 feasibility studies (e.g. streaming/VectorBT, adaptive v2)
+  strategies/            experimental prototypes (not production runners)
+  universes/             candidate universes (e.g. ETF_universe.json)
 ```
 
-Root modes in `main.py`:
+## Data flows
 
-- `backtest` — single-symbol SMA strategy report.
-- `paper` — refresh bars, derive the latest signal, submit capped limit order,
-  then reconcile.
-- `evidence` — in-sample/OOS split, benchmark, slippage sweep.
-- `portfolio` — multi-symbol weight-target backtest.
-
-`main.py` calls `settings.validate()` at startup, so every root CLI mode
-requires credentials in `.env`, even offline/backtest workflows with cached data.
-
-## Profile data flow
-
-The experimental profile has its own CLI and storage:
+### Block 1 — Paper trading (forward)
 
 ```text
-profiles/mtf_rsi_pullback/cli.py
-  -> data.py (SIP/4H/Daily bars, isolated cache)
-  -> strategy.py (Daily trend + 4H RSI pullback)
-  -> backtest.py (MTF backtest + OOS evidence)
-  -> execution.py (bracket entries + RSI exits)
-  -> AlpacaBroker + profile-local journal
+.env -> core/config.py -> paper_trading/cli.py
+  -> core/data.py (fresh closed bars)
+  -> promoted strategy in core/
+  -> paper_trading/runner.py
+  -> AlpacaBroker -> Alpaca paper API
+  -> OrderJournal + reconcile()
+  -> reports/paper_trading/*.md + *.json
 ```
 
-See [MTF RSI Pullback profile](profiles/mtf-rsi-pullback.md).
+### Block 2 — Backtest (historical)
+
+```text
+.env (only if fetching) -> core/data.py -> data/*.parquet
+backtest/cli.py
+  -> backtest/runner.py or backtest/strategy_1.py
+  -> backtest/engine.py / portfolio_engine.py / evidence.py
+  -> reports/backtest/*.md + *.json
+```
+
+Backtests never submit orders. Paper processes never run historical research
+prototypes. Reports are gitignored runtime artifacts.
+
+### Block 3 — Research (staging, not running)
+
+```text
+research/ideas/       proposals and feasibility studies
+research/strategies/  experimental prototypes (exploratory only)
+research/universes/   candidate universes
+```
+
+Research has no production entrypoint and is not scheduled. Promotion requires
+freezing a design, running historical evidence in `backtest/`, and only then
+adding a paper integration in `paper_trading/`.
 
 ## Broker boundary
 
-`execution/alpaca_broker.py` is the only root Alpaca trading adapter. It owns:
+`paper_trading/execution/broker.py` is the only Alpaca trading adapter. It owns:
 
 - paper/live adapter gate,
 - limit-order construction,
@@ -89,6 +122,7 @@ decision-grade result belongs in `myInvestment` with the IBKR data/cost model.
 - No secrets in the repo.
 - No market orders for live.
 - No parameter tuning on the same window used to report performance.
+- Keep research separate from `paper_trading/` and `backtest/`.
 - Keep data, strategy, backtest and execution modules separate.
 
 ## Verification

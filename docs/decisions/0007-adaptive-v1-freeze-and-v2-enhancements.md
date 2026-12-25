@@ -2,7 +2,7 @@
 
 Status: accepted for experimentation  
 Date: 2026-12-22  
-Source files: `profiles/adaptive_trading/strategy.py`, `tests/test_adaptive_trading.py`
+Source files: `research/strategies/adaptive_trading/strategy.py`, `tests/test_adaptive_trading.py`
 
 ## Decision
 

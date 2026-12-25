@@ -2,7 +2,7 @@
 
 Status: accepted  
 Date: 2026-12-20  
-Source files: `config.py`, `execution/alpaca_broker.py`
+Source files: `core/config.py`, `paper_trading/execution/broker.py`
 
 ## Decision
 

@@ -10,7 +10,7 @@ change when behavior changes.
 Key reminders:
 
 - Personal account only; never add client data or IBKR Gateway code.
-- Default `ALPACA_PAPER=true`; live needs the explicit phrase in `config.py`.
+- Default `ALPACA_PAPER=true`; live needs the explicit phrase in `core/config.py`.
 - Limit orders only; no market-order path.
 - Per-order and per-position dollar caps fail closed.
 - Keep data, strategy, backtest and execution modules separate.

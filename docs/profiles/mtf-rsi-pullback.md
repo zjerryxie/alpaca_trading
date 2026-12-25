@@ -2,7 +2,7 @@
 
 Status: experimental; untracked in git at scaffold time  
 Last reviewed: 2026-12-20  
-Source files: `profiles/mtf_rsi_pullback/`
+Source files: `research/strategies/mtf_rsi_pullback/`
 
 ## Summary
 
@@ -20,7 +20,7 @@ clean evidence.
 
 ## Frozen defaults
 
-From `profiles/mtf_rsi_pullback/config.py`:
+From `research/strategies/mtf_rsi_pullback/config.py`:
 
 | Setting | Default |
 |---|---:|
@@ -107,7 +107,7 @@ with fixed parameters.
 9. Uses deterministic client IDs:
    `{prefix}-mtf-{symbol}-{b|s}-{YYMMDDHHMM}`, max 48 chars.
 10. Uses an isolated journal at
-    `profiles/mtf_rsi_pullback/logs/orders.jsonl`.
+    `research/strategies/mtf_rsi_pullback/logs/orders.jsonl`.
 11. Calls `broker.reconcile()` after processing signals.
 
 There are no market orders. Bracket entries and exits use `LimitOrderRequest`.
@@ -115,11 +115,11 @@ There are no market orders. Bracket entries and exits use `LimitOrderRequest`.
 ## CLI modes
 
 ```bash
-python -m profiles.mtf_rsi_pullback.cli --mode check-alignment --symbols SPY QQQ
-python -m profiles.mtf_rsi_pullback.cli --mode scan --universe starter
-python -m profiles.mtf_rsi_pullback.cli --mode backtest --use-cache
-python -m profiles.mtf_rsi_pullback.cli --mode evidence --use-cache
-python -m profiles.mtf_rsi_pullback.cli --mode paper --dollars 1000
+python -m research.strategies.mtf_rsi_pullback.cli --mode check-alignment --symbols SPY QQQ
+python -m research.strategies.mtf_rsi_pullback.cli --mode scan --universe starter
+python -m research.strategies.mtf_rsi_pullback.cli --mode backtest --use-cache
+python -m research.strategies.mtf_rsi_pullback.cli --mode evidence --use-cache
+python -m research.strategies.mtf_rsi_pullback.cli --mode paper --dollars 1000
 ```
 
 Useful flags: `--feed`, `--adjustment`, `--rsi-entry`, `--rsi-exit`,
@@ -129,8 +129,8 @@ Useful flags: `--feed`, `--adjustment`, `--rsi-entry`, `--rsi-exit`,
 ## Storage isolation
 
 ```text
-profiles/mtf_rsi_pullback/data/*.parquet
-profiles/mtf_rsi_pullback/logs/orders.jsonl
+research/strategies/mtf_rsi_pullback/data/*.parquet
+research/strategies/mtf_rsi_pullback/logs/orders.jsonl
 ```
 
 Both patterns are ignored by the current `.gitignore` changes. Do not commit

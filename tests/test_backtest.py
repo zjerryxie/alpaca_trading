@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 from backtest.engine import BacktestEngine
-from strategies.base_strategy import BaseStrategy
+from core.contracts import BaseStrategy
 
 
 class OneTrade(BaseStrategy):

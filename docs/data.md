@@ -1,8 +1,8 @@
 # Data
 
 Status: canonical  
-Last reviewed: 2026-12-20  
-Source files: `data/downloader.py`, `main.py`, `profiles/mtf_rsi_pullback/data.py`, `profiles/mtf_rsi_pullback/config.py`
+Last reviewed: 2026-12-25  
+Source files: `core/data.py`, `backtest/runner.py`, `paper_trading/runner.py`, `research/strategies/mtf_rsi_pullback/data.py`, `research/strategies/mtf_rsi_pullback/config.py`
 
 ## Root market data
 
@@ -25,7 +25,7 @@ API errors are wrapped in `RuntimeError`.
 
 ## Root Parquet cache
 
-`main.load_or_fetch_bars()` first looks for:
+`backtest.runner.load_or_fetch_bars()` first looks for:
 
 ```text
 data/{SYMBOL}_{timeframe}.parquet
@@ -35,8 +35,9 @@ If present it reads that file. If absent it fetches from Alpaca and returns the
 frame. `downloader.fetch_bars()` also writes this cache by default when
 `save_parquet=True`.
 
-In `paper` mode, `main.py` refreshes bars with `save_parquet=False` so the
-decision uses fresh closed data.
+In `paper_trading/`, runners refresh bars with `save_parquet=False` so the
+decision uses fresh closed data. `strategy_1` paper mode accepts `--use-cache`
+for rehearsal only; its cache defaults to `data/strategy_1/{SYMBOL}_1Day.parquet`.
 
 Cache/data files are gitignored. Do not commit them.
 
@@ -67,19 +68,19 @@ Supported profile timeframes add `4Hour` to the root set:
 Profile bars live under:
 
 ```text
-profiles/mtf_rsi_pullback/data/{SYMBOL}_{timeframe}_{feed}_{adjustment}.parquet
+research/strategies/mtf_rsi_pullback/data/{SYMBOL}_{timeframe}_{feed}_{adjustment}.parquet
 ```
 
 Example:
 
 ```text
-profiles/mtf_rsi_pullback/data/SPY_4Hour_sip_all.parquet
+research/strategies/mtf_rsi_pullback/data/SPY_4Hour_sip_all.parquet
 ```
 
 The profile journal is isolated at:
 
 ```text
-profiles/mtf_rsi_pullback/logs/orders.jsonl
+research/strategies/mtf_rsi_pullback/logs/orders.jsonl
 ```
 
 These paths are ignored by the current `.gitignore` changes.

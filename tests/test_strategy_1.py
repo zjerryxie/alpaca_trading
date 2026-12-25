@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from backtest.evidence import DEFAULT_BPS_LEVELS
-from profiles.strategy_1.backtest import (
+from backtest.strategy_1 import (
     WalkForwardFold,
     run_strategy_1,
     run_strategy_1_evidence,
@@ -15,8 +15,8 @@ from profiles.strategy_1.backtest import (
     run_strategy_1_walk_forward,
     slice_window,
 )
-from profiles.strategy_1.execution import build_client_order_id, latest_target
-from profiles.strategy_1.config import (
+from paper_trading.strategy_1 import build_client_order_id, latest_target
+from core.strategy_1_config import (
     FAST_WINDOW_2_WEEKS,
     SLOW_WINDOW_3_MONTHS,
     Strategy1Config,

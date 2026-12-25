@@ -1,8 +1,8 @@
 # Execution Safety
 
 Status: canonical  
-Last reviewed: 2026-12-20  
-Source files: `config.py`, `execution/alpaca_broker.py`, `execution/order_journal.py`, `profiles/mtf_rsi_pullback/execution.py`
+Last reviewed: 2026-12-25  
+Source files: `core/config.py`, `paper_trading/execution/broker.py`, `paper_trading/execution/journal.py`, `research/strategies/mtf_rsi_pullback/execution.py`
 
 ## Summary
 
@@ -90,7 +90,7 @@ See [Order journal and reconciliation](order-journal.md).
 
 ## Profile bracket extension
 
-`profiles/mtf_rsi_pullback/execution.py` adds:
+`research/strategies/mtf_rsi_pullback/execution.py` adds:
 
 - limit bracket BUY entries with ATR stop-loss and take-profit,
 - RSI overbought exits via marketable limit SELL,
@@ -98,14 +98,15 @@ See [Order journal and reconciliation](order-journal.md).
 - `max_concurrent_positions` exposure cap,
 - regular-hours-only bracket guard,
 - deterministic `client_order_id` per symbol/side/4H bar,
-- profile-local journal under `profiles/mtf_rsi_pullback/logs/orders.jsonl`.
+- profile-local journal under `research/strategies/mtf_rsi_pullback/logs/orders.jsonl`.
 
 It still relies on `AlpacaBroker` for the adapter gate and caps.
 
 ## Known limits
 
 - No commission/fee model is applied in backtests; slippage is modeled.
-- Root `paper` mode is a simple signal checker, not a full portfolio executor.
+- `paper_trading/` strategy runners are capped signal executors, not a full
+  portfolio executor; they reconcile the journal after submitting and write a run report.
 - A deterministic ID is only guaranteed when the caller supplies one.
 - Live is present in code but locked; conversion work is not complete for a
   production live system.

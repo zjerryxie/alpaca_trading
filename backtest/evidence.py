@@ -11,7 +11,7 @@ from __future__ import annotations
 import pandas as pd
 
 from backtest.engine import BacktestEngine, BacktestReport
-from strategies.base_strategy import BaseStrategy
+from core.contracts import BaseStrategy
 
 DEFAULT_BPS_LEVELS: tuple[float, ...] = (0.0, 5.0, 10.0, 25.0)
 

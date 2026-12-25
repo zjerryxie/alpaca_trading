@@ -1,8 +1,8 @@
 # Runbook
 
 Status: canonical  
-Last reviewed: 2026-12-22  
-Source files: `main.py`, `profiles/mtf_rsi_pullback/cli.py`, `requirements.txt`
+Last reviewed: 2026-12-25  
+Source files: `paper_trading/cli.py`, `backtest/cli.py`, `research/README.md`, `requirements.txt`
 
 ## Prerequisites
 
@@ -15,133 +15,133 @@ pip install -r requirements.txt
 Create a local `.env` with your paper keys. No tracked `.env.example` exists in
 the current tree, and no credentials belong in the repo.
 
-Root `main.py` validates config at startup, so keys are needed even for cached
-backtests.
+Paper commands validate config at startup and therefore require paper keys.
+Backtest commands require keys only when fetching missing data; cached or
+injected data can run without credentials.
 
 ## Verify the repo
 
 ```bash
-pytest
+python -m pytest
 ```
 
+`pytest` also works because `pyproject.toml` sets `pythonpath = ["."]`.
 See [Testing](testing.md).
 
-## Root CLI
+## Block 1 — Paper trading (forward-looking)
 
-### Backtest
+Commands refresh bars, derive the latest frozen signal, submit capped limit
+orders, reconcile the journal and write reports under `reports/paper_trading/`.
 
-```bash
-python main.py --mode backtest --symbols AAPL MSFT SPY
-python main.py --mode backtest --symbols AAPL --fast 20 --slow 50 --benchmark SPY
-```
-
-Outputs return, final equity, Sharpe, max drawdown, trades, benchmark return,
-excess, beta and annualized alpha.
-
-### Evidence
+### strategy_1 (frozen SMA workflow)
 
 ```bash
-python main.py --mode evidence --symbols AAPL MSFT --oos-ratio 0.3 --benchmark SPY
+python -m paper_trading.cli --strategy strategy_1 --symbol XLK --dollars 1000
 ```
 
-Outputs in-sample and OOS returns plus an OOS slippage sweep at `0/5/10/25 bps`.
+Optional flags: `--use-cache` (rehearsal only), `--fast`, `--slow`, `--start`,
+`--end`, `--report-dir`, `--no-report`.
 
-### Portfolio backtest
+### Root SMA example
 
 ```bash
-python main.py --mode portfolio --symbols AAPL MSFT NVDA --lookback 126 --top-n 2 --rebalance-every 5
+python -m paper_trading.cli --strategy sma --symbols AAPL MSFT SPY --dollars 1000
 ```
 
-Optional `--use-bil` is reported as execution-layer behavior; the backtest itself
-holds residual weight as cash.
-
-### Paper execution check
-
-```bash
-python main.py --mode paper --symbols AAPL MSFT SPY --dollars 1000
-```
-
-This refreshes bars, derives the latest SMA signal, submits capped limit orders,
-then reconciles the journal.
+This refreshes bars, derives the latest SMA signal, submits capped limit
+orders, then reconciles the journal.
 
 Before paper:
 
 - confirm `ALPACA_PAPER=true`,
 - confirm dollar caps,
 - confirm `logs/orders.jsonl` is writable and gitignored,
-- confirm you understand the strategy is a simple checker, not a full executor.
+- confirm you understand the SMA checker is a simple executor, not a full
+  portfolio rebalancer.
 
 ### Alpaca vs IBKR fill comparison
 
 ```bash
-python main.py --mode paper --compare-ibkr ibkr_fills.csv
+python -m paper_trading.cli --strategy sma --symbols AAPL --compare-ibkr ibkr_fills.csv
 ```
 
 CSV columns: `symbol`, `side`, `qty`, `price`; optional `time`. This is import
 and diff only. Do not add IBKR Gateway code.
 
-## Profile CLI
+## Block 2 — Backtest (historical)
 
-### strategy_1: TECL crossover backtest
+All commands write Markdown + JSON performance reports under
+`reports/backtest/` unless `--no-report` is passed.
 
-This workflow is backtest-only. The default window is 2018-01-01 to 2026-12-18
-so walk-forward OOS covers multiple market regimes.
+### SMA backtest and evidence
 
 ```bash
-python -m profiles.strategy_1.cli --mode research --symbol XLK
-python -m profiles.strategy_1.cli --mode validate --symbol XLK --folds 5
-python -m profiles.strategy_1.cli --mode evidence --symbol XLK
-python -m profiles.strategy_1.cli --mode paper --symbol XLK --dollars 1000
-python -m profiles.strategy_1.cli --mode check-data
-python -m profiles.strategy_1.cli --use-cache
+python -m backtest.cli --mode sma --symbols AAPL MSFT SPY
+python -m backtest.cli --mode sma --symbols AAPL --fast 20 --slow 50 --benchmark SPY
+python -m backtest.cli --mode evidence --symbols AAPL MSFT --oos-ratio 0.3 --benchmark SPY
 ```
 
-The three-stage order is research → freeze params → validate → paper. Research
-never writes config and validation never changes parameters.
+Outputs return, final equity, Sharpe, max drawdown, trades, benchmark return,
+excess, beta and annualized alpha. Evidence adds an OOS slippage sweep at
+`0/5/10/25 bps`.
+
+### Portfolio backtest
+
+```bash
+python -m backtest.cli --mode portfolio --symbols AAPL MSFT NVDA --lookback 126 --top-n 2 --rebalance-every 5
+```
+
+Optional `--use-bil` is reported as execution-layer behavior; the backtest itself
+holds residual weight as cash.
+
+### strategy_1 historical workflow
+
+The default window is 2018-01-01 to 2026-12-18 so walk-forward OOS covers
+multiple market regimes.
+
+```bash
+python -m backtest.cli --mode strategy1-research --symbol XLK --use-cache
+python -m backtest.cli --mode strategy1-validate --symbol XLK --folds 5 --use-cache
+python -m backtest.cli --mode strategy1-evidence --symbol XLK --use-cache
+python -m backtest.cli --mode strategy1 --symbol XLK --use-cache
+```
+
+The workflow order is IS research → freeze params → validate/evidence → paper.
+Research never writes config and validation never changes parameters.
 
 See [Strategy 1](profiles/strategy-1.md).
 
-### Adaptive trading (regime + mean-reversion/trend)
+## Block 3 — Research (staging, not running)
 
-Research/backtest only (no execution adapter yet).
+Research is intentionally not a production runner. It holds ideas, experimental
+prototypes and candidate universes. Explore it by reading files, not scheduling
+it:
 
-```bash
-python -m profiles.adaptive_trading.cli --mode check-data --symbol XLK --use-cache
-python -m profiles.adaptive_trading.cli --mode backtest --symbol XLK --use-cache
-python -m profiles.adaptive_trading.cli --mode evidence --symbol XLK --use-cache
-```
+- `research/README.md` — staging rules and promotion path
+- `research/ideas/` — feasibility studies (streaming/VectorBT, adaptive v2)
+- `research/strategies/` — experimental prototypes (`adaptive_trading`,
+  `hybrid_sma_rsi`, `mtf_rsi_pullback`); legacy exploratory CLIs are for
+  inspection only and are not production processes
+- `research/universes/ETF_universe.json` — 32-ETF candidate universe
 
-The 2026-12-22 paper-data review, corrected 2026 results, extended-history
-results and the v2 enhancement roadmap are in the
-[run record](profiles/adaptive-trading-run-2026-12-22.md) and
-[decision 0007](decisions/0007-adaptive-v1-freeze-and-v2-enhancements.md).
+The adaptive 2026-12-22 review, corrected results, extended-history results and
+v2 roadmap are in the
+[run record](profiles/adaptive-trading-run-2026-12-22.md),
+[decision 0007](decisions/0007-adaptive-v1-freeze-and-v2-enhancements.md) and
+`research/ideas/adaptive-v2.md`.
 
-See [Adaptive trading profile](profiles/adaptive-trading.md).
-
-### MTF RSI Pullback profile
-
-The MTF profile is experimental and untracked. Run it only after reading
-[MTF RSI Pullback profile](profiles/mtf-rsi-pullback.md).
-
-```bash
-python -m profiles.mtf_rsi_pullback.cli --mode check-alignment --symbols SPY QQQ
-python -m profiles.mtf_rsi_pullback.cli --mode scan --universe starter
-python -m profiles.mtf_rsi_pullback.cli --mode backtest --use-cache
-python -m profiles.mtf_rsi_pullback.cli --mode evidence --use-cache
-python -m profiles.mtf_rsi_pullback.cli --mode paper --dollars 1000
-```
-
-Use `check-alignment` before trusting a 4H scan. Paper mode always refreshes
-fresh closed bars.
+The MTF prototype remains staged under `research/strategies/mtf_rsi_pullback/`.
+Read [MTF RSI Pullback profile](profiles/mtf-rsi-pullback.md) before exploring
+it. Use `check-alignment` before trusting a 4H scan in any future promotion.
 
 ## Safe operating sequence
 
-1. Run `pytest`.
-2. Run `research` only on IS data if parameters need selection.
-3. Freeze the parameter set in config/code.
-4. Run `validate`/`evidence`, not just `backtest`.
+1. Run `python -m pytest`.
+2. Define/stage ideas in `research/` only.
+3. Freeze the parameter set in `core/` config/code and record a decision.
+4. Run `backtest.cli` validate/evidence with a fresh OOS window; read the report.
 5. Inspect OOS and slippage sensitivity; do not tune on OOS.
-6. Run `paper` with small dollar size.
+6. Run `paper_trading.cli` with small dollar size; read the report.
 7. Reconcile the journal.
 8. Compare fills if another paper venue record exists.
 9. Record the paper result before discussing evidence.
@@ -155,17 +155,20 @@ fresh closed bars.
 - [ ] Tests pass
 - [ ] Parameters frozen before OOS reporting
 - [ ] Journal path gitignored
+- [ ] Research code is not wired into paper execution
 - [ ] No client data or client claims
 
-## Cache and logs
+## Cache, journals and reports
 
-- Root bars: `data/*.parquet` (gitignored)
-- Profile bars: `profiles/mtf_rsi_pullback/data/*.parquet` (gitignored)
-- Root journal: `logs/orders.jsonl` (gitignored)
-- Profile journal: `profiles/mtf_rsi_pullback/logs/orders.jsonl` (gitignored)
+- Root bars: `data/**/*.parquet` (gitignored)
+- strategy_1 cache/journal: `data/strategy_1/`, `logs/strategy_1/orders.jsonl`
+- Paper journal: `logs/orders.jsonl` (gitignored)
+- Research caches/journals: `research/**/data/`, `research/**/logs/` (gitignored)
+- Backtest reports: `reports/backtest/*.md` + `*.json` (gitignored)
+- Paper reports: `reports/paper_trading/*.md` + `*.json` (gitignored)
 
 Delete stale cache only when you intend to refetch. Paper mode refreshes market
-data regardless of cache.
+data regardless of cache (except explicit strategy_1 `--use-cache` rehearsal).
 
 ## Related
 

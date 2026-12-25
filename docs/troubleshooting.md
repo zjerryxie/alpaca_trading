@@ -2,7 +2,7 @@
 
 Status: canonical  
 Last reviewed: 2026-12-20  
-Source files: `config.py`, `data/downloader.py`, `execution/alpaca_broker.py`, `profiles/mtf_rsi_pullback/`
+Source files: `core/config.py`, `core/data.py`, `paper_trading/execution/broker.py`, `research/strategies/mtf_rsi_pullback/`
 
 ## Missing credentials
 

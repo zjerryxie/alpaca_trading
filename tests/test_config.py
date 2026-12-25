@@ -1,4 +1,4 @@
-from config import LIVE_PHRASE, TradingConfig
+from core.config import LIVE_PHRASE, TradingConfig
 
 
 def test_paper_is_default_and_live_requires_the_phrase():

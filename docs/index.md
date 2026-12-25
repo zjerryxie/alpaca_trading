@@ -1,7 +1,7 @@
 # Alpaca Trading Knowledge Base
 
 Status: canonical entry point  
-Last reviewed: 2026-12-22
+Last reviewed: 2026-12-25
 
 ## What this is
 
@@ -36,6 +36,15 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 
 ## Topic index
 
+### Blocks
+- [Paper trading block](../paper_trading/) — forward-looking executable process
+- [Backtest block](../backtest/) — historical executable process
+- [Research block](../research/) — staging only, not running
+- [Research README](../research/README.md)
+- [Research idea: streaming + VectorBT](../research/ideas/streaming-and-vectorbt.md)
+- [Research idea: adaptive v2](../research/ideas/adaptive-v2.md)
+- [ETF universe](../research/universes/ETF_universe.json)
+
 ### Core system
 - [Architecture](architecture.md)
 - [Config](config.md)
@@ -51,10 +60,11 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 - [Testing](testing.md)
 
 ### Profiles
-- [Strategy 1: TECL SMA crossover](profiles/strategy-1.md)
-- [Adaptive trading (regime + mean-reversion/trend)](profiles/adaptive-trading.md)
+- [Strategy 1: TECL SMA crossover](profiles/strategy-1.md) — promoted paper/backtest workflow
+- [Adaptive trading (regime + mean-reversion/trend)](profiles/adaptive-trading.md) — research staging prototype
 - [Adaptive trading run record (2026-12-22)](profiles/adaptive-trading-run-2026-12-22.md)
-- [MTF RSI Pullback profile](profiles/mtf-rsi-pullback.md)
+- [Hybrid SMA+RSI prototype](../research/strategies/hybrid_sma_rsi/) — research staging
+- [MTF RSI Pullback profile](profiles/mtf-rsi-pullback.md) — research staging
 
 ### Decision records
 - [0001 Paper-first by default](decisions/0001-paper-first.md)

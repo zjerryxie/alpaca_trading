@@ -4,8 +4,8 @@ import pandas as pd
 import pytest
 
 from backtest.portfolio_engine import PortfolioBacktestEngine
-from strategies.base_strategy import validate_weights
-from strategies.portfolio import (
+from core.contracts import validate_weights
+from core.strategies.portfolio import (
     EqualWeightStrategy,
     MomentumPortfolioStrategy,
     PortfolioRebalancer,

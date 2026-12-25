@@ -2,7 +2,7 @@
 
 Status: accepted  
 Date: 2026-12-20  
-Source files: `strategies/base_strategy.py`, `strategies/portfolio.py`
+Source files: `core/contracts.py`, `core/strategies/portfolio.py`
 
 ## Decision
 

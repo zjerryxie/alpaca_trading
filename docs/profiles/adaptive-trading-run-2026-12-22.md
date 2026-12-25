@@ -1,7 +1,7 @@
 # Adaptive trading run record (XLK, 2026-12-22)
 
 Status: exploratory paper-data backtest record (not a track record, not a client claim)  
-Profile: `profiles/adaptive_trading/`  
+Profile: `research/strategies/adaptive_trading/`  
 Symbol: `XLK` (benchmark `SPY`)
 
 This run used Alpaca **paper** credentials to read market data. The adaptive
@@ -32,7 +32,7 @@ defaults.
 ## Data
 
 Fetched/cached via the Alpaca paper/IEX daily-bar downloader
-(`profiles/adaptive_trading/data/*.parquet`, gitignored).
+(`research/strategies/adaptive_trading/data/*.parquet`, gitignored).
 
 | Run | Symbol | Bars | Actual range |
 |---|---|---:|---|
@@ -71,8 +71,8 @@ headline was therefore partly an artefact of trading on an undefined regime.
 Commands:
 
 ```bash
-python -m profiles.adaptive_trading.cli --mode backtest --symbol XLK --use-cache
-python -m profiles.adaptive_trading.cli --mode evidence --symbol XLK --use-cache
+python -m research.strategies.adaptive_trading.cli --mode backtest --symbol XLK --use-cache
+python -m research.strategies.adaptive_trading.cli --mode evidence --symbol XLK --use-cache
 ```
 
 Full window (corrected, 243 bars):
@@ -108,9 +108,9 @@ during a falling quarter, not from a tested trend edge. The OOS window is only
 Commands:
 
 ```bash
-python -m profiles.adaptive_trading.cli --mode backtest --symbol XLK \
+python -m research.strategies.adaptive_trading.cli --mode backtest --symbol XLK \
   --start 2018-01-01 --end 2026-12-18 --use-cache
-python -m profiles.adaptive_trading.cli --mode evidence --symbol XLK \
+python -m research.strategies.adaptive_trading.cli --mode evidence --symbol XLK \
   --start 2018-01-01 --end 2026-12-18 --use-cache
 ```
 

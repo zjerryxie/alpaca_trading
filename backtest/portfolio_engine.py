@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from strategies.base_strategy import PortfolioStrategy
+from core.contracts import PortfolioStrategy
 
 
 @dataclass

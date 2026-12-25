@@ -7,9 +7,9 @@ import pytest
 from alpaca.trading.enums import OrderSide, OrderStatus
 from alpaca.trading.requests import LimitOrderRequest
 
-import execution.alpaca_broker as broker_mod
-from execution.alpaca_broker import AlpacaBroker, marketable_limit_price
-from execution.order_journal import JournalEntry, OrderJournal
+import paper_trading.execution.broker as broker_mod
+from paper_trading.execution.broker import AlpacaBroker, marketable_limit_price
+from paper_trading.execution.journal import JournalEntry, OrderJournal
 
 LIVE_PHRASE = "I_UNDERSTAND_LIVE_TRADING"
 

@@ -5,9 +5,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from profiles.adaptive_trading.backtest import run_backtest, run_evidence
-from profiles.adaptive_trading.config import AdaptiveConfig
-from profiles.adaptive_trading.strategy import generate_target_weights
+from research.strategies.adaptive_trading.backtest import run_backtest, run_evidence
+from research.strategies.adaptive_trading.config import AdaptiveConfig
+from research.strategies.adaptive_trading.strategy import generate_target_weights
 
 
 def _frame() -> pd.DataFrame:

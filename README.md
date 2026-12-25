@@ -8,30 +8,42 @@ US stocks/ETFs, paper first.
 > client money. Live trading is locked by default. Read `AGENTS.md` before adding
 > execution code.
 
-## Knowledge base
+## Three blocks
 
-For AI agents and deeper project context, start at
-[`docs/index.md`](docs/index.md). `AGENTS.md` stays the behavioral rulebook;
-`docs/` is the searchable knowledge base.
+| Block | Directory | Nature | Output |
+|---|---|---|---|
+| 1. Paper trading | `paper_trading/` | Forward-looking executable process | Orders + reports in `reports/paper_trading/` |
+| 2. Backtest | `backtest/` | Historical data-driven executable process | Backtest/evidence reports in `reports/backtest/` |
+| 3. Research | `research/` | Staging only — **not running** | Ideas, prototypes, universes, scope notes |
+| Shared core | `core/` | Config, data, contracts, promoted strategies, report writer | Used by blocks 1 and 2 |
+
+Research ideas include `research/ideas/streaming-and-vectorbt.md`,
+`research/ideas/adaptive-v2.md` and `research/universes/ETF_universe.json`.
+Research prototypes live under `research/strategies/` and are not production
+runners.
 
 ## What is here
 
 | Area | File |
 |---|---|
-| Config, dollar caps, gate phrase | `config.py` |
-| Historical IEX bars + Parquet cache | `data/downloader.py` |
-| Signal + portfolio strategy contracts | `strategies/base_strategy.py` |
-| SMA crossover example | `strategies/ma_crossover.py` |
-| Equal-weight / momentum portfolios + rebalancer | `strategies/portfolio.py` |
+| Config, dollar caps, gate phrase | `core/config.py` |
+| Historical IEX bars + Parquet cache | `core/data.py` |
+| Signal + portfolio strategy contracts | `core/contracts.py` |
+| SMA crossover strategy | `core/strategies/ma_crossover.py` |
+| Equal-weight / momentum portfolios + rebalancer | `core/strategies/portfolio.py` |
+| strategy_1 frozen config | `core/strategy_1_config.py` |
+| Report writer (Markdown + JSON) | `core/reporting.py` |
+| Paper execution process CLI | `paper_trading/cli.py` |
+| Paper runner + reports | `paper_trading/runner.py` |
+| Alpaca paper wrapper (limit-only, idempotent) | `paper_trading/execution/broker.py` |
+| Append-only order journal | `paper_trading/execution/journal.py` |
+| Alpaca-vs-IBKR fill comparison (CSV import) | `paper_trading/execution/fills.py` |
+| Backtest process CLI | `backtest/cli.py` |
+| Backtest/evidence/strategy_1 runners | `backtest/runner.py`, `backtest/strategy_1.py` |
 | Next-bar-open backtest (+ benchmark, alpha/beta) | `backtest/engine.py` |
 | Multi-symbol portfolio backtest | `backtest/portfolio_engine.py` |
 | OOS split, slippage sweep, evidence | `backtest/evidence.py` |
-| Alpaca paper wrapper (limit-only, idempotent) | `execution/alpaca_broker.py` |
-| Append-only order journal | `execution/order_journal.py` |
-| Alpaca-vs-IBKR fill comparison (CSV import) | `execution/fill_comparison.py` |
-| CLI | `main.py` |
-| Isolated MTF RSI profile (experimental) | `profiles/mtf_rsi_pullback/` |
-| TECL crossover workflow (`strategy_1`) | `profiles/strategy_1/` |
+| Research staging (ideas/prototypes/universes) | `research/` |
 | AI knowledge base | `docs/index.md` |
 | Architecture PDF | `docs/Alpaca_End_to_End_Trading_Workflow_v2.pdf` |
 | Adaptive trading review PDF | `docs/latex/adaptive_trading_review.pdf` |
@@ -43,15 +55,27 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 # create .env with your PAPER keys (no tracked .env.example exists)
-python main.py --mode backtest --symbols AAPL MSFT SPY
-python main.py --mode paper --symbols AAPL MSFT SPY --dollars 1000
-python main.py --mode evidence --symbols AAPL MSFT --oos-ratio 0.3 --benchmark SPY
-python main.py --mode portfolio --symbols AAPL MSFT NVDA --lookback 126 --top-n 2 --rebalance-every 5
-python main.py --mode paper --compare-ibkr ibkr_fills.csv   # diff vs an exported IBKR fills CSV
+
+# Block 2 — historical backtests (reports under reports/backtest/)
+python -m backtest.cli --mode sma --symbols AAPL MSFT SPY
+python -m backtest.cli --mode evidence --symbols AAPL MSFT --oos-ratio 0.3 --benchmark SPY
+python -m backtest.cli --mode portfolio --symbols AAPL MSFT NVDA --lookback 126 --top-n 2 --rebalance-every 5
+python -m backtest.cli --mode strategy1-validate --symbol XLK --folds 5
+
+# Block 1 — forward paper execution (reports under reports/paper_trading/)
+python -m paper_trading.cli --strategy strategy_1 --symbol XLK --dollars 1000
+python -m paper_trading.cli --strategy sma --symbols AAPL MSFT SPY --dollars 1000
+python -m paper_trading.cli --strategy sma --symbols AAPL --compare-ibkr ibkr_fills.csv
+
+# Block 3 — staging only (no production runner). Read research/README.md.
 ```
 
 Paper is the default. Set `ALPACA_PAPER=false` **and** `ALPACA_ALLOW_LIVE=I_UNDERSTAND_LIVE_TRADING`
 only if you deliberately move to live. Never commit `.env`.
+
+Backtest processes do not require Alpaca keys when using `--use-cache` or when
+data is injected; keys are validated only when the data downloader or paper
+broker is constructed. Paper processes validate config at startup.
 
 ## Boundaries
 
@@ -62,6 +86,8 @@ only if you deliberately move to live. Never commit `.env`.
   under a `client_order_id` and can be reconciled (status, fills, partial fills).
 - The strategy/backtest layer is broker-agnostic; keep it that way so a validated
   idea can be ported to `myInvestment` with a different adapter.
+- `research/` is staging only. Do not wire research ideas directly into
+  `paper_trading/` or bypass the backtest evidence gate.
 
 ## Execution safety
 
@@ -81,6 +107,9 @@ only if you deliberately move to live. Never commit `.env`.
 - **Adapter gate.** The adapter refuses to construct or submit unless the account
   is paper or live has been explicitly unlocked — defence in depth beyond
   `config.validate()`.
+- **Reports.** Paper and backtest CLIs write Markdown + JSON performance reports
+  by default. Use `--no-report` to suppress or `--report-dir` to relocate them.
+  `reports/` is gitignored.
 
 ## Portfolio and evidence
 
@@ -96,7 +125,7 @@ only if you deliberately move to live. Never commit `.env`.
   and a slippage sweep. A backtest stays exploratory until it has frozen
   parameters, an OOS window, realistic costs, a benchmark and a paper record.
 - IBKR comparison is **CSV import only** (no Gateway code): export IBKR paper
-  fills and pass `--compare-ibkr`; `execution/fill_comparison.py` diffs VWAPs and
+  fills and pass `--compare-ibkr`; `paper_trading/execution/fills.py` diffs VWAPs and
   slippage.
 
 ## Configuration (environment)

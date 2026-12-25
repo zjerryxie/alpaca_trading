@@ -21,10 +21,11 @@ data/*.feather
 data/*.h5
 data/*.sqlite
 data/*.db
-profiles/*/data/*.parquet
-profiles/*/data/*.csv
-profiles/*/logs/
+research/**/data/*.parquet
+research/**/data/*.csv
+research/**/logs/
 logs/
+reports/
 *.log
 
 # IDE / OS

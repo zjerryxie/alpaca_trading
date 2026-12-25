@@ -5,14 +5,14 @@ import pytest
 
 from backtest.engine import BacktestEngine
 from backtest.evidence import run_evidence, slippage_sweep, split_oos
-from execution.fill_comparison import (
+from paper_trading.execution.fills import (
     Fill,
     compare_fills,
     fills_from_journal,
     load_fills_csv,
     slippage_vs_reference,
 )
-from strategies.base_strategy import BaseStrategy
+from core.contracts import BaseStrategy
 
 
 def frame(n=12, start=10.0, step=1.0):

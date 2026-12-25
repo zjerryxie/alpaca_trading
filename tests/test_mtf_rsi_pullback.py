@@ -13,18 +13,18 @@ from alpaca.data.enums import Adjustment, DataFeed
 from alpaca.trading.enums import OrderClass, OrderSide, OrderStatus
 from alpaca.trading.requests import LimitOrderRequest
 
-import execution.alpaca_broker as broker_mod
-from execution.alpaca_broker import AlpacaBroker
-from execution.order_journal import OrderJournal
-from profiles.mtf_rsi_pullback.backtest import MTFBacktestEngine, run_mtf_evidence
-from profiles.mtf_rsi_pullback.config import MTFRSIPullbackConfig
-from profiles.mtf_rsi_pullback.data import (
+import paper_trading.execution.broker as broker_mod
+from paper_trading.execution.broker import AlpacaBroker
+from paper_trading.execution.journal import OrderJournal
+from research.strategies.mtf_rsi_pullback.backtest import MTFBacktestEngine, run_mtf_evidence
+from research.strategies.mtf_rsi_pullback.config import MTFRSIPullbackConfig
+from research.strategies.mtf_rsi_pullback.data import (
     SIPDataClient,
     inspect_4h_alignment,
     trim_incomplete_bars,
 )
-from profiles.mtf_rsi_pullback.execution import MTFBracketExecutor, build_client_order_id
-from profiles.mtf_rsi_pullback.strategy import (
+from research.strategies.mtf_rsi_pullback.execution import MTFBracketExecutor, build_client_order_id
+from research.strategies.mtf_rsi_pullback.strategy import (
     MTFRSIPullbackStrategy,
     compute_atr,
     compute_rsi,

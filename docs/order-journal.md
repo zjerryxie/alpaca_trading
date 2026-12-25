@@ -1,8 +1,8 @@
 # Order Journal and Reconciliation
 
 Status: canonical  
-Last reviewed: 2026-12-20  
-Source files: `execution/order_journal.py`, `execution/alpaca_broker.py`, `execution/fill_comparison.py`
+Last reviewed: 2026-12-25  
+Source files: `paper_trading/execution/journal.py`, `paper_trading/execution/broker.py`, `paper_trading/execution/fills.py`
 
 ## Summary
 
@@ -11,7 +11,8 @@ supports idempotency, status tracking, partial-fill detection and broker
 reconciliation without adding a database dependency.
 
 Root journal path: `logs/orders.jsonl`  
-Profile journal path: `profiles/mtf_rsi_pullback/logs/orders.jsonl`
+strategy_1 journal path: `logs/strategy_1/orders.jsonl`  
+Research profile journal path: `research/strategies/mtf_rsi_pullback/logs/orders.jsonl`
 
 Both are gitignored.
 
@@ -82,7 +83,7 @@ are not deleted from the journal.
 
 ## Fill comparison
 
-`execution/fill_comparison.py` is CSV import only. No IBKR Gateway code exists.
+`paper_trading/execution/fills.py` is CSV import only. No IBKR Gateway code exists.
 
 Alpaca fills come from journal rows with `filled_qty > 0` and a non-null
 `filled_avg_price`. IBKR fills come from a CSV with required columns:

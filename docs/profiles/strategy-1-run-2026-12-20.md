@@ -1,7 +1,7 @@
 # Strategy 1 run record (XLK, 2026-12-20)
 
 Status: exploratory run record (not a track record, not a client claim)  
-Profile: `profiles/strategy_1/`  
+Modules: `core/strategy_1_config.py`, `backtest/strategy_1.py`, `paper_trading/strategy_1.py`  
 Symbol: `XLK` (benchmark `SPY`)
 
 ## Frozen configuration used for validation/paper
@@ -37,7 +37,7 @@ Note: requested start was 2018-01-01, but free IEX history for XLK/TECL starts
 Command:
 
 ```bash
-python -m profiles.strategy_1.cli --mode research --symbol XLK --use-cache
+python -m backtest.cli --mode strategy1-research --symbol XLK --use-cache
 ```
 
 Grid: fast `5,10,15,20` x slow `40,50,63,100,126` (20 candidates).  
@@ -74,7 +74,7 @@ use. Adopting it after seeing OOS would contaminate the OOS window.
 Command:
 
 ```bash
-python -m profiles.strategy_1.cli --mode validate --symbol XLK --folds 5 --use-cache
+python -m backtest.cli --mode strategy1-validate --symbol XLK --folds 5 --use-cache
 ```
 
 Frozen params: fast=10, slow=63, 5 bps, $10,000 fresh capital per fold.
@@ -109,7 +109,7 @@ OOS slippage sweep (mean return across folds):
 Command:
 
 ```bash
-python -m profiles.strategy_1.cli --mode evidence --symbol XLK --use-cache
+python -m backtest.cli --mode strategy1-evidence --symbol XLK --use-cache
 ```
 
 Split: 2025-01-17 (IS 1126 bars, OOS 483 bars). OOS inherits CASH at split open.
@@ -133,7 +133,7 @@ OOS slippage sweep:
 Command:
 
 ```bash
-python -m profiles.strategy_1.cli --mode paper --symbol XLK --dollars 1000
+python -m paper_trading.cli --strategy strategy_1 --symbol XLK --dollars 1000
 ```
 
 Result:
@@ -150,7 +150,7 @@ Execution details:
 - Fresh bars were fetched from Alpaca (not `--use-cache`).
 - Latest frozen SMA(10/63) target was **CASH** (`target=0`, latest close 168.30).
 - No open XLK position was held, so no sell was needed.
-- **No order submitted.** No journal entry created (`profiles/strategy_1/logs/orders.jsonl` not created).
+- **No order submitted.** No journal entry created (`logs/strategy_1/orders.jsonl` not created).
 
 ## Interpretation (exploratory)
 

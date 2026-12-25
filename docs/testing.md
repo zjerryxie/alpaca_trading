@@ -1,7 +1,7 @@
 # Testing
 
 Status: canonical  
-Last reviewed: 2026-12-20  
+Last reviewed: 2026-12-25  
 Source files: `pyproject.toml`, `tests/`
 
 ## Run
@@ -10,20 +10,23 @@ Source files: `pyproject.toml`, `tests/`
 pytest
 ```
 
-`pyproject.toml` sets `testpaths = ["tests"]`. Tests use fake Alpaca clients and
-temporary paths; they should not make network calls or require live credentials.
+`pyproject.toml` sets `testpaths = ["tests"]` and `pythonpath = ["."]`, so both
+`pytest` and `python -m pytest` work. Tests use fake Alpaca clients and temporary
+paths; they should not make network calls or require live credentials.
 
 ## Coverage map
 
 | File | What it verifies |
 |---|---|
 | `test_config.py` | Paper default, live phrase requirement, missing credentials |
+| `test_reporting.py` | Markdown + JSON report artifacts, backtest/paper CLI report writing and `--no-report` |
 | `test_strategy.py` | SMA crossover directionality |
 | `test_backtest.py` | Signal at close fills at next open; flat without signals |
 | `test_evidence.py` | OOS split, slippage sweep, benchmark/excess/beta, fill comparison |
 | `test_portfolio.py` | Weights, momentum selection, validation, BIL sweep, order splitting |
 | `test_execution.py` | Limit submission, caps, replay, partial fills, journal, adapter gate |
 | `test_mtf_rsi_pullback.py` | MTF config, RSI/ATR, bar alignment, SIP request, strategy, backtest, bracket execution |
+| `test_strategy_1.py` | Frozen config, next-bar evidence, walk-forward OOS, IS-only research, strategy_1 paper helpers |
 
 ## Safety invariants proven in tests
 
@@ -45,6 +48,7 @@ temporary paths; they should not make network calls or require live credentials.
 When changing any of these, add or update a test in the same change:
 
 - config defaults or validation,
+- report artifact format or CLI report behavior,
 - paper/live gate,
 - order construction or caps,
 - idempotency or reconciliation,

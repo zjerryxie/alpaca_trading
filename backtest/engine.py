@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 import numpy as np
 import pandas as pd
-from strategies.base_strategy import BaseStrategy
+from core.contracts import BaseStrategy
 
 
 @dataclass

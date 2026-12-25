@@ -2,7 +2,7 @@
 
 Status: accepted for experimentation  
 Date: 2026-12-20  
-Source files: `profiles/strategy_1/`
+Source files: `core/strategy_1_config.py`, `backtest/strategy_1.py`, `paper_trading/strategy_1.py`
 
 ## Decision
 
@@ -29,7 +29,7 @@ parameters as validation; otherwise the backtest record and real orders drift.
 - New `run_strategy_1_research()` and `format_research_report()`.
 - New `Strategy1PaperExecutor` using `AlpacaBroker` with limit orders only,
   paper gate, per-order dollar cap, idempotent `client_order_id`, and isolated
-  journal at `profiles/strategy_1/logs/orders.jsonl`.
+  journal at `logs/strategy_1/orders.jsonl`.
 - CLI default mode is `validate`; `research`, `validate`, `evidence`, `paper`,
   `check-data` are first-class. `walk-forward` remains an alias.
 - `Strategy1Config` adds `max_order_dollar_value` and `journal_path`.

@@ -2,7 +2,7 @@
 
 Status: canonical  
 Last reviewed: 2026-12-22  
-Source files: `backtest/engine.py`, `backtest/evidence.py`, `backtest/portfolio_engine.py`, `profiles/mtf_rsi_pullback/backtest.py`
+Source files: `backtest/engine.py`, `backtest/evidence.py`, `backtest/portfolio_engine.py`, `research/strategies/mtf_rsi_pullback/backtest.py`
 
 ## Summary
 
@@ -78,7 +78,7 @@ engine; BIL parking belongs to the execution-layer `PortfolioRebalancer`.
 
 ## MTF profile engine
 
-`profiles/mtf_rsi_pullback/backtest.py` models the isolated
+`research/strategies/mtf_rsi_pullback/backtest.py` models the isolated
 Daily-trend + 4H-RSI strategy:
 
 - Decisions at 4H bar close execute at the next 4H bar open.
@@ -101,12 +101,12 @@ In `run_mtf_evidence()`:
 
 ## strategy_1 evidence
 
-`profiles/strategy_1/backtest.py` adds a simpler OOS mode for the single-ETF SMA
+`backtest/strategy_1.py` adds a simpler OOS mode for the single-ETF SMA
 workflow:
 
 ```bash
-python -m profiles.strategy_1.cli --mode evidence --symbol TECL
-python -m profiles.strategy_1.cli --mode evidence --symbol XLK
+python -m backtest.cli --mode strategy1-evidence --symbol TECL
+python -m backtest.cli --mode strategy1-evidence --symbol XLK
 ```
 
 It uses `split_oos()` from `backtest/evidence.py` with the tail `oos_ratio`
@@ -116,7 +116,7 @@ warmup history. The last IS target position is filled at the first OOS open, so
 a carried long position is not ignored. The slippage sweep reruns only the OOS
 frame at `0/5/10/25 bps`.
 
-`--mode validate` / `--mode walk-forward` (`run_strategy_1_walk_forward()`)
+`--mode strategy1-validate` (`run_strategy_1_walk_forward()`)
 keeps the same frozen parameters and divides the OOS tail into `--folds` equal
 expanding folds. Each fold is evaluated only on its own OOS bars, inherits the
 position held at its split open, and starts from the same fresh capital. Results
@@ -125,10 +125,10 @@ buy-and-hold of the same ETF, plus a cross-fold slippage sweep. The default
 window is `2018-01-01` to `2026-12-18` so the folds span multiple regimes. No
 parameter is fitted in this mode.
 
-`--mode research` (`run_strategy_1_research()`) is the separate calibration
+`--mode strategy1-research` (`run_strategy_1_research()`) is the separate calibration
 stage. It searches a small fast/slow grid on IS bars only, ranks by IS Sharpe,
 and reserves the OOS tail. It never writes config. A candidate must be
-deliberately frozen before `validate` or `paper` uses it.
+deliberately frozen before `strategy1-validate` or `paper_trading.cli --strategy strategy_1` uses it.
 
 ## Cost model limits
 
@@ -157,11 +157,11 @@ profile (see the [run record](profiles/adaptive-trading-run-2026-12-22.md)):
 
 ## Recommended workflow
 
-1. Run `research` only on IS data if parameter selection is needed.
-2. Copy the chosen parameters into config/code deliberately and freeze them.
-3. Run `validate` (walk-forward OOS) or `evidence` with a benchmark.
+1. Stage the idea in `research/`; run IS-only research (`--mode strategy1-research` for strategy_1) if parameter selection is needed.
+2. Copy the chosen parameters into `core/` config/code deliberately and freeze them.
+3. Run validation (`--mode strategy1-validate`, walk-forward OOS) or evidence (`--mode strategy1-evidence` / `--mode evidence`) with a benchmark.
 4. Inspect OOS and the slippage sweep. Do not tune parameters afterward.
-5. Run `paper` mode with the same parameters.
+5. Run paper trading (`python -m paper_trading.cli`) with the same parameters.
 6. Reconcile the journal and compare fills where possible.
 7. Only then discuss the result as evidence, and still call it exploratory.
 

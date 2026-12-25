@@ -16,6 +16,7 @@ data/*.h5
 data/*.sqlite
 data/*.db
 logs/
+reports/
 *.log
 .git/
 .vscode/
