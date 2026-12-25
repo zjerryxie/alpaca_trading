@@ -1,0 +1,170 @@
+{
+  "name": "ETF_universe",
+  "description": "Personal ETF investment universe",
+  "saved_at": "2026-12-25",
+  "count": 32,
+  "symbols": [
+    "AIQ",
+    "BAI",
+    "SOXX",
+    "SMH",
+    "QQQ",
+    "TQQQ",
+    "XLK",
+    "TECL",
+    "VGT",
+    "IGM",
+    "XLE",
+    "XLF",
+    "FNCL",
+    "ITA",
+    "PPA",
+    "SHLD",
+    "REMX",
+    "SETM",
+    "QTUM",
+    "CHPX",
+    "XLV",
+    "IBB",
+    "XOP",
+    "MLPX",
+    "KBE",
+    "IXJ",
+    "PPH",
+    "IHI",
+    "IGV",
+    "CIBR",
+    "COPX",
+    "SPY"
+  ],
+  "constituents": [
+    {
+      "ticker": "AIQ",
+      "fund_name": "Global X Artificial Intelligence & Technology ETF"
+    },
+    {
+      "ticker": "BAI",
+      "fund_name": "iShares A.I. Innovation and Tech Active ETF"
+    },
+    {
+      "ticker": "SOXX",
+      "fund_name": "iShares Semiconductor ETF"
+    },
+    {
+      "ticker": "SMH",
+      "fund_name": "VanEck Semiconductor ETF"
+    },
+    {
+      "ticker": "QQQ",
+      "fund_name": "Invesco QQQ Trust"
+    },
+    {
+      "ticker": "TQQQ",
+      "fund_name": "ProShares UltraPro QQQ"
+    },
+    {
+      "ticker": "XLK",
+      "fund_name": "State Street Technology Select Sector SPDR ETF"
+    },
+    {
+      "ticker": "TECL",
+      "fund_name": "Direxion Daily Technology Bull 3X Shares"
+    },
+    {
+      "ticker": "VGT",
+      "fund_name": "Vanguard Information Technology ETF"
+    },
+    {
+      "ticker": "IGM",
+      "fund_name": "iShares Expanded Tech Sector ETF"
+    },
+    {
+      "ticker": "XLE",
+      "fund_name": "State Street Energy Select Sector SPDR ETF"
+    },
+    {
+      "ticker": "XLF",
+      "fund_name": "State Street Financial Select Sector SPDR ETF"
+    },
+    {
+      "ticker": "FNCL",
+      "fund_name": "Fidelity MSCI Financials Index ETF"
+    },
+    {
+      "ticker": "ITA",
+      "fund_name": "iShares U.S. Aerospace & Defense ETF"
+    },
+    {
+      "ticker": "PPA",
+      "fund_name": "Invesco Aerospace & Defense ETF"
+    },
+    {
+      "ticker": "SHLD",
+      "fund_name": "Global X Defense Tech ETF"
+    },
+    {
+      "ticker": "REMX",
+      "fund_name": "VanEck Rare Earth and Strategic Metals ETF"
+    },
+    {
+      "ticker": "SETM",
+      "fund_name": "Sprott Critical Materials ETF"
+    },
+    {
+      "ticker": "QTUM",
+      "fund_name": "Defiance Quantum ETF"
+    },
+    {
+      "ticker": "CHPX",
+      "fund_name": "Global X AI Semiconductor & Quantum ETF"
+    },
+    {
+      "ticker": "XLV",
+      "fund_name": "State Street Health Care Select Sector SPDR ETF"
+    },
+    {
+      "ticker": "IBB",
+      "fund_name": "iShares Biotechnology ETF"
+    },
+    {
+      "ticker": "XOP",
+      "fund_name": "State Street SPDR S&P Oil & Gas Exploration & Production ETF"
+    },
+    {
+      "ticker": "MLPX",
+      "fund_name": "Global X MLP & Energy Infrastructure ETF"
+    },
+    {
+      "ticker": "KBE",
+      "fund_name": "State Street SPDR S&P Bank ETF"
+    },
+    {
+      "ticker": "IXJ",
+      "fund_name": "iShares Global Healthcare ETF"
+    },
+    {
+      "ticker": "PPH",
+      "fund_name": "VanEck Pharmaceutical ETF"
+    },
+    {
+      "ticker": "IHI",
+      "fund_name": "iShares U.S. Medical Devices ETF"
+    },
+    {
+      "ticker": "IGV",
+      "fund_name": "iShares Expanded Tech-Software Sector ETF"
+    },
+    {
+      "ticker": "CIBR",
+      "fund_name": "First Trust NASDAQ Cybersecurity ETF"
+    },
+    {
+      "ticker": "COPX",
+      "fund_name": "Global X Copper Miners ETF"
+    },
+    {
+      "ticker": "SPY",
+      "fund_name": "State Street SPDR S&P 500 ETF Trust"
+    }
+  ]
+}
