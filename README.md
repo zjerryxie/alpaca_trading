@@ -23,6 +23,24 @@ include `research/ideas/streaming-and-vectorbt.md` and
 `research/ideas/adaptive-v2.md`. Research prototypes live under
 `research/strategies/` and are not production runners.
 
+## Governance and stage gates
+
+Top-level **`governance/`** defines the repository-wide policy and promotion
+workflow for all blocks and stages:
+
+```text
+1. Research (staging, IS only)
+2. Backtest (OOS / walk-forward, frozen parameters)
+3. Paper trading (forward execution, limit orders, caps, journal, parity)
+4. Live small-capital incubation (explicit approval only)
+```
+
+Every stage ends with a measurement and an explicit go/no-go gate before the
+next stage starts. See [`governance/README.md`](governance/README.md) and
+[`governance/validation-gates.md`](governance/validation-gates.md) for the
+metrics (Sharpe, max drawdown, profit factor, execution parity, uptime), report
+artifacts and decision rules.
+
 ## What is here
 
 | Area | File |
@@ -34,6 +52,7 @@ include `research/ideas/streaming-and-vectorbt.md` and
 | Equal-weight / momentum portfolios + rebalancer | `core/strategies/portfolio.py` |
 | strategy_1 frozen config | `core/strategy_1_config.py` |
 | Shared universe loader + `ETF_universe.json` | `core/universes/` |
+| Repo-wide governance policy and validation gates | `governance/` |
 | Report writer (Markdown + JSON) | `core/reporting.py` |
 | Paper execution process CLI | `paper_trading/cli.py` |
 | Paper runner + reports | `paper_trading/runner.py` |
@@ -93,6 +112,8 @@ broker is constructed. Paper processes validate config at startup.
   `paper_trading/` or bypass the backtest evidence gate.
 - Universe scope lives once in `core/universes/` and is shared by paper trading,
   backtest and research; do not create per-block copies.
+- Stage order is enforced by `governance/`: research → backtest → paper → live,
+  each ending in a measured go/no-go gate.
 
 ## Execution safety
 

@@ -23,6 +23,7 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 
 ## Start here
 
+0. [Governance policy](../governance/README.md) and [validation gates](../governance/validation-gates.md) — repo-wide stage order and go/no-go criteria.
 1. [Architecture](architecture.md) — module boundaries and data flow.
 2. [Execution safety](execution-safety.md) — mandatory trading invariants.
 3. [Config](config.md) — environment variables, defaults and gates.
@@ -44,6 +45,10 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 - [Research idea: streaming + VectorBT](../research/ideas/streaming-and-vectorbt.md)
 - [Research idea: adaptive v2](../research/ideas/adaptive-v2.md)
 - [Shared ETF universe](../core/universes/ETF_universe.json)
+
+### Governance
+- [Governance overview](../governance/README.md) — top-level policy and stage-gate workflow
+- [Validation gates and metrics](../governance/validation-gates.md) — research → backtest → paper → live criteria
 
 ### Core system
 - [Architecture](architecture.md)
@@ -124,3 +129,5 @@ tooling is told to read it, or when it is included in a retrieval index.
 - Treat stale docs as bugs.
 - A backtest stays exploratory until it has frozen parameters, an OOS window,
   realistic costs, a benchmark and a paper record.
+- Stage promotion follows `governance/validation-gates.md`; never skip a gate
+  or loosen thresholds after seeing results.

@@ -38,7 +38,18 @@ numbers, IBKR Gateway code, multi-client state, or client reports here.
 - **Shared universe scope** — `core/universes/` (e.g. `ETF_universe.json`) is
   the single source of truth for symbol scope across paper trading, backtest
   and research. Do not duplicate universe definitions in a block.
+- `governance/` — top-level repo-wide policy and stage-gate workflow for all
+  three blocks and live promotion (`research → backtest → paper → live`).
 - `tests/`, `docs/` — verification and knowledge base.
+
+## Governance and stage gates
+
+`governance/` is the top-level policy and promotion workflow authority for the
+whole repository. Stage order is strict: **research → backtest → paper → live**.
+Do not advance a strategy while an earlier gate is failed, missing or
+unreviewed. Every stage ends with a measured gate and an explicit decision
+record. Criteria and required artifacts live in
+`governance/validation-gates.md`; these gates never weaken the hard rules above.
 
 ## Knowledge base
 
@@ -62,11 +73,11 @@ Do not tune SMA windows on the same data used to report the result.
 Run the stages in order; do not skip the freeze boundary:
 
 1. **Research staging / IS only** — `python -m backtest.cli --mode strategy1-research --symbol XLK --use-cache`.
-   Diagnostic parameter search on in-sample bars only. Never writes config. Not evidence.
+   Diagnostic parameter search on in-sample bars only. Never writes config. Not evidence. Pass Gate 1 (thesis, data/cost model, frozen candidate params) before backtesting.
 2. **Freeze** — copy chosen params into `core/strategy_1_config.py` (or explicit args) and record a decision doc. Do this only on IS evidence.
 3. **Validate (OOS, frozen)** — `python -m backtest.cli --mode strategy1-validate --symbol XLK --folds 5 --use-cache`.
-   Also run `--mode strategy1-evidence` for single-split + slippage sweep.
+   Also run `--mode strategy1-evidence` for single-split + slippage sweep. Gate 2 checks OOS Sharpe, drawdown, profit factor, benchmark and slippage robustness.
 4. **Paper (execution, frozen)** — `python -m paper_trading.cli --strategy strategy_1 --symbol XLK --dollars 1000`.
-   Paper only, limit orders only, capped, idempotent, journaled. Reconcile after submission and read the generated report.
+   Paper only, limit orders only, capped, idempotent, journaled. Reconcile after submission and read the generated report. Gate 3 requires the paper duration/sample, metrics, >90% parity vs the same-date backtest, reconciliation and zero safety breaches before any live request.
 
 If parameters change after seeing OOS, the OOS is contaminated: discard it and use a new holdout. Use the `sma-workflow` skill for the detailed checklist.

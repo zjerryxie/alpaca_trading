@@ -20,6 +20,8 @@ A result is not decision-grade until it has:
 5. a paper record.
 
 The code supplies mechanical pieces 2–4. You must assemble 1 and 5 honestly.
+Formal promotion thresholds and the go/no-go decision record are defined in
+[Validation gates](../governance/validation-gates.md).
 
 ## Single-symbol engine
 

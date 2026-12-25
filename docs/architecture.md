@@ -2,12 +2,12 @@
 
 Status: canonical  
 Last reviewed: 2026-12-25  
-Source files: `core/`, `paper_trading/`, `backtest/`, `research/`
+Source files: `governance/`, `core/`, `paper_trading/`, `backtest/`, `research/`
 
 ## Summary
 
 The repository is split into **three operational blocks** plus a shared `core/`
-library:
+library, all governed by the top-level `governance/` policy:
 
 | Block | Location | Mode | Responsibility | Must not do |
 |---|---|---|---|---|
@@ -15,6 +15,7 @@ library:
 | 2. Backtest | `backtest/` | Historical, executable | Run backtests/evidence/walk-forward, write performance reports | Submit orders |
 | 3. Research | `research/` | Staging, **not running** | Ideas, prototypes, new data/scope proposals | Be scheduled or wired into operational runners |
 | Shared core | `core/` | Library | Config, data, contracts, shared universe scope, promoted strategies, reporting | Submit orders directly |
+| Governance | `governance/` | Policy / gates | Repo-wide stage order, promotion gates, metrics and decision criteria | Execute trades or weaken safety rules |
 
 Strategies emit intents; broker adapters execute them. The same strategy
 contract can later be ported to `myInvestment` with a different adapter.
@@ -22,6 +23,10 @@ contract can later be ported to `myInvestment` with a different adapter.
 ## Layout
 
 ```text
+governance/
+  README.md              repo-wide policy and stage-gate workflow
+  validation-gates.md    stage metrics, thresholds, parity and decision trail
+
 core/
   config.py              env/caps/paper-live gate
   data.py                Alpaca historical bars + Parquet cache
@@ -94,6 +99,13 @@ Research has no production entrypoint and is not scheduled. Promotion requires
 freezing a design, running historical evidence in `backtest/`, and only then
 adding a paper integration in `paper_trading/`.
 
+## Governance and promotion
+
+Block numbers describe runtime responsibility, not promotion order. Strategy
+promotion order is `research → backtest → paper → live` as defined in
+`governance/validation-gates.md`; each stage ends with a measured go/no-go gate.
+Governance policy does not execute trades and never relaxes the broker boundary.
+
 ## Shared universe scope
 
 `core/universes/` is the single source of truth for symbol scope. Paper trading
@@ -133,6 +145,7 @@ decision-grade result belongs in `myInvestment` with the IBKR data/cost model.
 - No parameter tuning on the same window used to report performance.
 - Keep research separate from `paper_trading/` and `backtest/`.
 - Keep universe scope shared in `core/universes/`, not copied per block.
+- Follow `governance/validation-gates.md` when promoting a strategy between stages.
 - Keep data, strategy, backtest and execution modules separate.
 
 ## Verification

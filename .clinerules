@@ -1,6 +1,8 @@
 # Cline project rules
 
-Follow `AGENTS.md` as the behavioral rulebook.
+Follow `AGENTS.md` as the behavioral rulebook. Follow `governance/README.md`
+and `governance/validation-gates.md` for the repo-wide stage order
+(research → backtest → paper → live) and go/no-go gates.
 
 For architecture, configuration, execution, backtest, data or operations work,
 start by reading `docs/index.md` and then the linked topic doc. Treat code and

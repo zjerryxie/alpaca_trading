@@ -21,14 +21,20 @@ there, not in a research-local copy.
 
 ## Promotion path
 
+Stage gates and metrics are defined in `governance/validation-gates.md`.
+
 1. **Idea / research** — define the question, data and hypothesis here. No
-   scheduled process and no order path.
+   scheduled process and no order path. Gate 1 requires the thesis, data/cost
+   model, IS diagnostic and frozen candidate parameters.
 2. **Backtest block** — implement a promoted strategy in `core/` and evaluate it
    with the historical block (`python -m backtest.cli ...`). Record a frozen
-   parameter set and a fresh holdout.
+   parameter set and a fresh holdout. Gate 2 requires OOS metrics, benchmark,
+   slippage robustness and a report.
 3. **Paper block** — only after the evidence gate passes, wire the strategy
    into `paper_trading/` with limit-only orders, dollar caps, idempotency,
-   journaling, reconciliation and report output.
+   journaling, reconciliation and report output. Gate 3 requires the paper
+   duration/sample, metrics, >90% parity vs backtest and reconciliation before
+   any live request.
 
 ## Non-negotiable boundaries
 

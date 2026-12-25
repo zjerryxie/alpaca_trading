@@ -2,7 +2,7 @@
 
 Status: canonical  
 Last reviewed: 2026-12-25  
-Source files: `paper_trading/cli.py`, `backtest/cli.py`, `research/README.md`, `requirements.txt`
+Source files: `governance/validation-gates.md`, `paper_trading/cli.py`, `backtest/cli.py`, `research/README.md`, `requirements.txt`
 
 ## Prerequisites
 
@@ -144,15 +144,30 @@ it. Use `check-alignment` before trusting a 4H scan in any future promotion.
 
 ## Safe operating sequence
 
+Stage order is strict: **research → backtest → paper → live**. Do not begin a
+later stage until the earlier gate in
+[Validation gates](../governance/validation-gates.md) passes.
+
 1. Run `python -m pytest`.
-2. Define/stage ideas in `research/` only.
+2. Define/stage ideas in `research/` only. Gate 1: documented thesis, data/cost
+   model, IS diagnostic and frozen candidate parameters.
 3. Freeze the parameter set in `core/` config/code and record a decision.
 4. Run `backtest.cli` validate/evidence with a fresh OOS window; read the report.
+   Gate 2: OOS Sharpe > 1.5 (min 1.0), max drawdown < 15–20%, profit factor > 1.5,
+   beat SPY and buy-and-hold, slippage/walk-forward robustness, report written.
 5. Inspect OOS and slippage sensitivity; do not tune on OOS.
 6. Run `paper_trading.cli` with small dollar size; read the report.
 7. Reconcile the journal.
-8. Compare fills if another paper venue record exists.
-9. Record the paper result before discussing evidence.
+8. Compare fills if another paper venue record exists, and run the backtest over
+   the exact paper dates for parity.
+9. Record the paper result before discussing evidence. Gate 3: 4–8 weeks and
+   100+ trades where frequency supports it (or a pre-registered decision-cycle
+   sample for low-frequency strategies), Sharpe within 20–30% of backtest, MDD
+   within backtest MDD, profit factor > 1.3, >90% execution parity, 99.9%+
+   uptime/zero unhandled crashes, zero cap/market-order breaches.
+10. Live requires an explicit decision record plus both `ALPACA_PAPER=false` and
+    `ALPACA_ALLOW_LIVE=I_UNDERSTAND_LIVE_TRADING`; start with small-capital
+    incubation (4+ weeks) and Gate 4 before scaling or reverting.
 
 ## Shared universe scope
 
@@ -190,6 +205,8 @@ data regardless of cache (except explicit strategy_1 `--use-cache` rehearsal).
 
 ## Related
 
+- [Governance policy](../governance/README.md)
+- [Validation gates](../governance/validation-gates.md)
 - [Config](config.md)
 - [Execution safety](execution-safety.md)
 - [Troubleshooting](troubleshooting.md)

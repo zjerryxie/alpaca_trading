@@ -15,6 +15,7 @@ Use this skill for `strategy_1` (`core/strategy_1_config.py`, `backtest/strategy
 - **Freeze before validate/paper.** Research never writes config. To adopt a candidate, edit `core/strategy_1_config.py` (or pass explicit CLI args) deliberately, record the decision, then rerun validation.
 - **No secrets.** Keys live in `.env` only.
 - **Evidence is exploratory** until: frozen params, OOS window, realistic costs/slippage, benchmark, and a paper record.
+- **Governance gates apply.** Stage order is research → backtest → paper → live; each stage ends with a measured go/no-go gate in `governance/validation-gates.md`.
 
 ## Stages
 
@@ -75,6 +76,7 @@ python -m paper_trading.cli --strategy strategy_1 --symbol XLK --dollars 1000
 - `paper_trading/strategy_1.py` — paper limit-order adapter
 - `backtest/cli.py / paper_trading/cli.py` — CLI
 - `docs/profiles/strategy-1.md` — workflow doc
+- `governance/README.md`, `governance/validation-gates.md` — repo-wide stage gates
 - `docs/decisions/0005-walk-forward-oos.md`, `0006-three-stage-sma-workflow.md`
 - `docs/profiles/strategy-1-run-2026-12-20.md` — example run record
 
