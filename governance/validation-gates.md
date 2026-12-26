@@ -26,6 +26,13 @@ research staging made an explicit first stage.
 later stage while an earlier gate is failed, missing, or under review. Each
 stage ends with a documented measurement and an explicit go/no-go decision.
 
+Every distinct strategy pipeline is registered in
+[`governance/pipelines/registry.json`](pipelines/registry.json) and carries its
+current stage, lifecycle status, per-stage performance, issues and gate
+decision records. The registry status model and update rules are in
+[Pipeline registry policy](pipelines.md); the registry records the policy, it
+never replaces or loosens these gate criteria.
+
 ## Stage 1 — Research (staging, not running)
 
 **Goal:** turn an idea into a testable hypothesis and scope definition without
@@ -207,6 +214,7 @@ increase.
 ## Related
 
 - [Governance overview](README.md)
+- [Pipeline registry policy](pipelines.md)
 - [AGENTS.md](../AGENTS.md)
 - [Architecture](../docs/architecture.md)
 - [Backtest and evidence](../docs/backtest-evidence.md)

@@ -28,6 +28,19 @@ python -m pytest
 `pytest` also works because `pyproject.toml` sets `pythonpath = ["."]`.
 See [Testing](testing.md).
 
+Verify the central pipeline registry (every pipeline's stage, lifecycle status,
+performance, issues and gate decisions):
+
+```bash
+python -m governance.pipeline_registry validate
+python -m governance.pipeline_registry list
+python -m governance.pipeline_registry show strategy_1
+```
+
+Registry policy and status definitions: `governance/pipelines.md`.
+Registration does not bypass any gate in
+[Validation gates](../governance/validation-gates.md).
+
 ## Block 1 — Paper trading (forward-looking)
 
 Commands refresh bars, derive the latest frozen signal, submit capped limit

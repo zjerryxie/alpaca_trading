@@ -50,6 +50,12 @@ Do not advance a strategy while an earlier gate is failed, missing or
 unreviewed. Every stage ends with a measured gate and an explicit decision
 record. Criteria and required artifacts live in
 `governance/validation-gates.md`; these gates never weaken the hard rules above.
+Every strategy pipeline is also registered in the central repository at
+`governance/pipelines/registry.json` (policy: `governance/pipelines.md`) with
+its current stage, lifecycle status (`active`, `on_hold`, `blocked`,
+`completed`, `retired`), per-stage performance, open issues and gate decisions.
+Registration is bookkeeping, not promotion; validate it with
+`python -m governance.pipeline_registry validate`.
 
 ## Knowledge base
 

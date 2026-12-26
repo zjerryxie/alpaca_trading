@@ -15,7 +15,7 @@ library, all governed by the top-level `governance/` policy:
 | 2. Backtest | `backtest/` | Historical, executable | Run backtests/evidence/walk-forward, write performance reports | Submit orders |
 | 3. Research | `research/` | Staging, **not running** | Ideas, prototypes, new data/scope proposals | Be scheduled or wired into operational runners |
 | Shared core | `core/` | Library | Config, data, contracts, shared universe scope, promoted strategies, reporting | Submit orders directly |
-| Governance | `governance/` | Policy / gates | Repo-wide stage order, promotion gates, metrics and decision criteria | Execute trades or weaken safety rules |
+| Governance | `governance/` | Policy / gates / registry | Repo-wide stage order, promotion gates, metrics, pipeline registry and decision criteria | Execute trades or weaken safety rules |
 
 Strategies emit intents; broker adapters execute them. The same strategy
 contract can later be ported to `myInvestment` with a different adapter.
@@ -26,6 +26,9 @@ contract can later be ported to `myInvestment` with a different adapter.
 governance/
   README.md              repo-wide policy and stage-gate workflow
   validation-gates.md    stage metrics, thresholds, parity and decision trail
+  pipelines.md           central pipeline repository policy and status model
+  pipelines/registry.json  registered pipelines, stage performance, issues, decisions
+  pipeline_registry.py   loader, validator and CLI for the registry
 
 core/
   config.py              env/caps/paper-live gate

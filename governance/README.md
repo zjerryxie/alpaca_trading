@@ -49,6 +49,10 @@ must pass through governance before it can run in a later block.
    promotion.
 8. **No client claims.** This is a personal research/paper project. Never
    describe a result as a fund track record or a profit guarantee.
+9. **Every pipeline is registered.** Each strategy pipeline is recorded in the
+   central registry at `governance/pipelines/registry.json` with its current
+   stage, lifecycle status, per-stage performance, issues and gate decisions.
+   See [Pipeline registry policy](pipelines.md).
 
 ## Stage-gate workflow
 
@@ -65,6 +69,28 @@ The detailed gates, metrics, parity checks and templates are in
 Each gate is a **go/no-go** decision. If a gate fails, the strategy stays in
 its current stage, returns to research/backtest with a fresh holdout if
 parameters change, or is retired. Restart the paper clock after any rule change.
+
+## Pipeline registry
+
+Multiple strategy pipelines share this one policy. Each pipeline is registered
+once in the central repository at `governance/pipelines/registry.json` and
+tracked from `research` to `live` with:
+
+- overall lifecycle status: `active`, `on_hold`, `blocked`, `completed`,
+  `retired`;
+- `current_stage`, `next_step` and the stage gate state;
+- per-stage performance metrics, report paths, issues and decision trail.
+
+The schema, status vocabulary, update procedure and validation rules are in
+[Pipeline registry policy](pipelines.md). Check the registry with:
+
+```bash
+python -m governance.pipeline_registry validate
+python -m governance.pipeline_registry list
+```
+
+Registration is bookkeeping, not approval; the gates in
+[Validation gates](validation-gates.md) still control promotion.
 
 ## Required artifacts by stage
 
@@ -90,8 +116,11 @@ parameters change, or is retired. Restart the paper clock after any rule change.
 
 ## Related
 
+- [Governance overview](README.md)
 - [Validation gates and metrics](validation-gates.md)
-- [Architecture](../docs/architecture.md)
+- [Pipeline registry policy](pipelines.md)
+- [Central pipeline registry](pipelines/registry.json)
+- [AGENTS.md](../AGENTS.md)
 - [Backtest and evidence](../docs/backtest-evidence.md)
 - [Execution safety](../docs/execution-safety.md)
 - [Runbook](../docs/runbook.md)

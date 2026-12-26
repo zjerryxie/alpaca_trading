@@ -23,7 +23,7 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 
 ## Start here
 
-0. [Governance policy](../governance/README.md) and [validation gates](../governance/validation-gates.md) — repo-wide stage order and go/no-go criteria.
+0. [Governance policy](../governance/README.md), [validation gates](../governance/validation-gates.md) and [pipeline registry policy](../governance/pipelines.md) — repo-wide stage order, go/no-go criteria and per-pipeline status.
 1. [Architecture](architecture.md) — module boundaries and data flow.
 2. [Execution safety](execution-safety.md) — mandatory trading invariants.
 3. [Config](config.md) — environment variables, defaults and gates.
@@ -49,6 +49,8 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 ### Governance
 - [Governance overview](../governance/README.md) — top-level policy and stage-gate workflow
 - [Validation gates and metrics](../governance/validation-gates.md) — research → backtest → paper → live criteria
+- [Pipeline registry policy](../governance/pipelines.md) — central pipeline repository, lifecycle/stage statuses, issues and performance fields
+- [Central pipeline registry](../governance/pipelines/registry.json) — registered pipelines with current stage, lifecycle status, performance and decisions
 
 ### Core system
 - [Architecture](architecture.md)

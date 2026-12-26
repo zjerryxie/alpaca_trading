@@ -36,10 +36,15 @@ workflow for all blocks and stages:
 ```
 
 Every stage ends with a measurement and an explicit go/no-go gate before the
-next stage starts. See [`governance/README.md`](governance/README.md) and
-[`governance/validation-gates.md`](governance/validation-gates.md) for the
-metrics (Sharpe, max drawdown, profit factor, execution parity, uptime), report
-artifacts and decision rules.
+next stage starts. Each strategy pipeline is registered in the central
+repository at [`governance/pipelines/registry.json`](governance/pipelines/registry.json)
+with its stage, lifecycle status (`active`, `on_hold`, `blocked`, `completed`,
+`retired`), per-stage performance, issues and decision trail. See
+[`governance/README.md`](governance/README.md),
+[`governance/validation-gates.md`](governance/validation-gates.md) and
+[`governance/pipelines.md`](governance/pipelines.md) for the metrics (Sharpe,
+max drawdown, profit factor, execution parity, uptime), report artifacts,
+pipeline status and decision rules.
 
 ## What is here
 
@@ -52,7 +57,7 @@ artifacts and decision rules.
 | Equal-weight / momentum portfolios + rebalancer | `core/strategies/portfolio.py` |
 | strategy_1 frozen config | `core/strategy_1_config.py` |
 | Shared universe loader + `ETF_universe.json` | `core/universes/` |
-| Repo-wide governance policy and validation gates | `governance/` |
+| Repo-wide governance policy, validation gates and pipeline registry | `governance/` |
 | Report writer (Markdown + JSON) | `core/reporting.py` |
 | Paper execution process CLI | `paper_trading/cli.py` |
 | Paper runner + reports | `paper_trading/runner.py` |

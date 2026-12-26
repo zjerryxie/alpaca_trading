@@ -1,0 +1,532 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-25",
+  "stages": ["research", "backtest", "paper", "live"],
+  "pipelines": [
+    {
+      "id": "strategy_1",
+      "name": "Strategy 1 — TECL/XLK SMA crossover",
+      "summary": "Hold the selected ETF when its 2-week SMA is above its 3-month SMA, otherwise stay in cash.",
+      "lifecycle_status": "blocked",
+      "current_stage": "backtest",
+      "next_step": "Hold at backtest: Gate 2 failed on OOS evidence (Sharpe below minimum, underperforms XLK buy-and-hold, walk-forward mixed). Rework with a fresh holdout, costs and a new decision record, or retire.",
+      "registered_at": "2026-12-25",
+      "updated_at": "2026-12-25",
+      "scope": {
+        "symbols": ["TECL", "XLK"],
+        "benchmark": "SPY",
+        "universe": "ETF_universe"
+      },
+      "source_paths": [
+        "core/strategy_1_config.py",
+        "backtest/strategy_1.py",
+        "paper_trading/strategy_1.py",
+        "docs/profiles/strategy-1.md"
+      ],
+      "stages": {
+        "research": {
+          "status": "completed",
+          "updated_at": "2026-12-20",
+          "gate": {
+            "status": "passed",
+            "outcome": "go",
+            "decided_at": "2026-12-20",
+            "decision_id": "0006",
+            "decision_path": "docs/decisions/0006-three-stage-sma-workflow.md",
+            "summary": "Three-stage workflow, frozen 10/63 parameters and IS-only research staging recorded."
+          },
+          "performance": {
+            "metrics": {
+              "fast_window": 10,
+              "slow_window": 63,
+              "slippage_bps": 5.0,
+              "oos_ratio": 0.3,
+              "walk_forward_folds": 5,
+              "is_best_candidate_fast": 5,
+              "is_best_candidate_slow": 50,
+              "is_best_candidate_sharpe": 0.64,
+              "frozen_candidate_sharpe": 0.34
+            },
+            "report_paths": [
+              "docs/profiles/strategy-1.md",
+              "docs/profiles/strategy-1-run-2026-12-20.md"
+            ],
+            "notes": "IS-only diagnostic; the IS winner was deliberately not adopted after seeing OOS."
+          },
+          "issues": [],
+          "notes": "Frozen defaults: fast 10, slow 63, 5 bps, $10,000, max order $1,000."
+        },
+        "backtest": {
+          "status": "failed",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "failed",
+            "outcome": "no_go",
+            "decided_at": "2026-12-25",
+            "decision_id": null,
+            "decision_path": "docs/profiles/strategy-1-run-2026-12-20.md",
+            "summary": "Gate 2 not met: single-split OOS Sharpe 0.74 is below the 1.0 minimum, walk-forward mean excess vs XLK buy-and-hold is -2.40%, and costs are incomplete."
+          },
+          "performance": {
+            "metrics": {
+              "single_split_oos_return_pct": 25.79,
+              "single_split_oos_sharpe": 0.74,
+              "single_split_oos_max_drawdown_pct": -14.58,
+              "single_split_oos_trades": 14,
+              "single_split_oos_excess_vs_spy_pct": 4.09,
+              "walk_forward_mean_oos_return_pct": 5.03,
+              "walk_forward_mean_excess_vs_spy_pct": 1.37,
+              "walk_forward_mean_excess_vs_xlk_buy_and_hold_pct": -2.4,
+              "slippage_sweep_oos_0_5_10_25_bps_return_pct": [26.67, 25.79, 24.91, 22.32]
+            },
+            "report_paths": [
+              "docs/profiles/strategy-1-run-2026-12-20.md"
+            ],
+            "notes": "Exploratory only, not evidence and not a track record. The longer 2018 request only has IEX history from 2020-07-27."
+          },
+          "issues": [
+            {
+              "id": "bt-oos-below-threshold",
+              "severity": "high",
+              "status": "open",
+              "summary": "OOS Sharpe 0.74 is below the Gate 2 minimum of 1.0 and profit factor is not reported.",
+              "opened_at": "2026-12-25",
+              "resolved_at": null
+            },
+            {
+              "id": "bt-underperforms-buy-and-hold",
+              "severity": "high",
+              "status": "open",
+              "summary": "Walk-forward mean excess vs XLK buy-and-hold is -2.40% (ahead in only 1/5 folds).",
+              "opened_at": "2026-12-25",
+              "resolved_at": null
+            },
+            {
+              "id": "bt-costs-incomplete",
+              "severity": "medium",
+              "status": "open",
+              "summary": "Commissions and ETF financing costs are not modeled; only slippage is swept.",
+              "opened_at": "2026-12-25",
+              "resolved_at": null
+            }
+          ],
+          "notes": "Validation and evidence runs completed, but the gate failed. Do not advance to paper or live."
+        },
+        "paper": {
+          "status": "not_started",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 3 not evaluated; blocked by Gate 2."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": "An exploratory 2026-12-20 paper invocation produced target CASH and submitted no orders; no gated paper period has started."
+          },
+          "issues": [],
+          "notes": ""
+        },
+        "live": {
+          "status": "not_started",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 4 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": "Live remains locked by default."
+        }
+      }
+    },
+    {
+      "id": "adaptive_trading",
+      "name": "Adaptive trading (regime + trend/mean-reversion)",
+      "summary": "Regime dispatcher allocates between SMA/RSI trend sleeve and band mean-reversion sleeve on one ETF.",
+      "lifecycle_status": "on_hold",
+      "current_stage": "research",
+      "next_step": "Hold in research: v1 is frozen as an exploratory baseline only. Do not advance; any v2 needs new frozen parameters, a fresh unused holdout and a new decision record.",
+      "registered_at": "2026-12-25",
+      "updated_at": "2026-12-25",
+      "scope": {
+        "symbols": ["XLK"],
+        "benchmark": "SPY",
+        "universe": "ETF_universe"
+      },
+      "source_paths": [
+        "research/strategies/adaptive_trading/",
+        "docs/profiles/adaptive-trading.md",
+        "docs/profiles/adaptive-trading-run-2026-12-22.md",
+        "docs/decisions/0007-adaptive-v1-freeze-and-v2-enhancements.md"
+      ],
+      "stages": {
+        "research": {
+          "status": "on_hold",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "pending",
+            "outcome": "hold",
+            "decided_at": "2026-12-22",
+            "decision_id": "0007",
+            "decision_path": "docs/decisions/0007-adaptive-v1-freeze-and-v2-enhancements.md",
+            "summary": "v1 defaults frozen as a research baseline; not endorsed as tradable. Existing windows were used for design review, so v2 requires a fresh holdout."
+          },
+          "performance": {
+            "metrics": {
+              "window_2026_return_pct": 3.52,
+              "window_2026_max_drawdown_pct": -7.5,
+              "window_2026_sharpe": 0.51,
+              "extended_return_pct": 26.57,
+              "extended_max_drawdown_pct": -11.03,
+              "extended_sharpe": 0.5,
+              "extended_oos_return_pct": 0.76,
+              "extended_oos_max_drawdown_pct": -9.16,
+              "extended_oos_slippage_sweep_0_5_10_25_bps_return_pct": [1.58, 0.76, -0.05, -2.43],
+              "extended_average_target_weight_pct": 18.5
+            },
+            "report_paths": [
+              "docs/profiles/adaptive-trading.md",
+              "docs/profiles/adaptive-trading-run-2026-12-22.md"
+            ],
+            "notes": "Exploratory paper-data diagnostics; no execution adapter and no orders submitted."
+          },
+          "issues": [
+            {
+              "id": "trend-sleeve-inert",
+              "severity": "high",
+              "status": "open",
+              "summary": "Trend sleeve effectively never activates: 6 qualifying entries in 1609 bars and zero in the 2026 window.",
+              "opened_at": "2026-12-22",
+              "resolved_at": null
+            },
+            {
+              "id": "underperforms-buy-and-hold",
+              "severity": "high",
+              "status": "open",
+              "summary": "Strategy returned +26.57% over 2020-2026 vs XLK buy-and-hold +214.87% and has mostly been in cash.",
+              "opened_at": "2026-12-22",
+              "resolved_at": null
+            },
+            {
+              "id": "daily-rebalance-turnover",
+              "severity": "medium",
+              "status": "open",
+              "summary": "Daily exact-weight rebalancing produced 593 trades from 113 target-weight changes; commissions are not modeled.",
+              "opened_at": "2026-12-22",
+              "resolved_at": null
+            },
+            {
+              "id": "warmup-undefined-slope",
+              "severity": "medium",
+              "status": "closed",
+              "summary": "Undefined regime slope no longer trades during warmup; it holds cash until the slope exists.",
+              "opened_at": "2026-12-22",
+              "resolved_at": "2026-12-22"
+            }
+          ],
+          "notes": "Corrected 2026 result is +3.52% (supersedes earlier +8.54%). Existing data cannot be reused as v2 evidence."
+        },
+        "backtest": {
+          "status": "not_started",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "No formal Gate 2 backtest has started; exploratory diagnostics ran inside research."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": ""
+        },
+        "paper": {
+          "status": "not_started",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 3 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": "No execution adapter exists; no paper orders."
+          },
+          "issues": [],
+          "notes": ""
+        },
+        "live": {
+          "status": "not_started",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 4 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": "Live remains locked by default."
+        }
+      }
+    },
+    {
+      "id": "hybrid_sma_rsi",
+      "name": "Hybrid SMA + RSI crossover",
+      "summary": "Research prototype combining SMA trend filter with RSI entry/exit timing.",
+      "lifecycle_status": "active",
+      "current_stage": "research",
+      "next_step": "Continue research staging: document the thesis, data/cost model and an IS-only diagnostic before requesting Gate 1.",
+      "registered_at": "2026-12-25",
+      "updated_at": "2026-12-25",
+      "scope": {
+        "symbols": ["XLK"],
+        "benchmark": "SPY",
+        "universe": "ETF_universe"
+      },
+      "source_paths": [
+        "research/strategies/hybrid_sma_rsi/"
+      ],
+      "stages": {
+        "research": {
+          "status": "active",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 1 not evaluated."
+          },
+          "performance": {
+            "metrics": {
+              "fast_window": 10,
+              "slow_window": 63,
+              "rsi_period": 14,
+              "rsi_buy": 40.0,
+              "rsi_sell": 70.0,
+              "slippage_bps": 5.0
+            },
+            "report_paths": [],
+            "notes": "Only the prototype defaults exist; no documented run record yet."
+          },
+          "issues": [
+            {
+              "id": "research-no-evidence-record",
+              "severity": "medium",
+              "status": "open",
+              "summary": "No documented profile, IS diagnostic or run record exists yet for this prototype.",
+              "opened_at": "2026-12-25",
+              "resolved_at": null
+            }
+          ],
+          "notes": "Experimental prototype under research/; exploratory CLI only."
+        },
+        "backtest": {
+          "status": "not_started",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 2 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": ""
+        },
+        "paper": {
+          "status": "not_started",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 3 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": ""
+        },
+        "live": {
+          "status": "not_started",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 4 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": "Live remains locked by default."
+        }
+      }
+    },
+    {
+      "id": "mtf_rsi_pullback",
+      "name": "MTF RSI pullback (daily trend + 4H RSI)",
+      "summary": "Daily uptrend filter, 4H RSI pullback entry, ATR brackets and RSI exit.",
+      "lifecycle_status": "on_hold",
+      "current_stage": "research",
+      "next_step": "Hold in research: confirm data entitlements and produce a documented IS-only diagnostic with frozen parameters before requesting Gate 1.",
+      "registered_at": "2026-12-25",
+      "updated_at": "2026-12-25",
+      "scope": {
+        "symbols": [],
+        "benchmark": "SPY",
+        "universe": "ETF_universe",
+        "notes": "Starter universe of 9 liquid ETFs/large caps; feed sip with Adjustment.ALL."
+      },
+      "source_paths": [
+        "research/strategies/mtf_rsi_pullback/",
+        "docs/profiles/mtf-rsi-pullback.md",
+        "docs/decisions/0004-isolated-mtf-profile.md"
+      ],
+      "stages": {
+        "research": {
+          "status": "on_hold",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": "0004",
+            "decision_path": "docs/decisions/0004-isolated-mtf-profile.md",
+            "summary": "Profile isolated under research/; Gate 1 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [
+              "docs/profiles/mtf-rsi-pullback.md"
+            ],
+            "notes": "No validated performance numbers or paper record; backtest/evidence CLIs exist but no frozen gate evidence is recorded."
+          },
+          "issues": [
+            {
+              "id": "mtf-entitlement-unconfirmed",
+              "severity": "medium",
+              "status": "open",
+              "summary": "SIP feed and Adjustment.ALL entitlement must be confirmed before trusting scans or evidence.",
+              "opened_at": "2026-12-25",
+              "resolved_at": null
+            },
+            {
+              "id": "mtf-no-frozen-evidence",
+              "severity": "medium",
+              "status": "open",
+              "summary": "No documented IS/OOS evidence or paper record; parameters remain prototype defaults.",
+              "opened_at": "2026-12-25",
+              "resolved_at": null
+            }
+          ],
+          "notes": "Execution adapter exists inside research/ only; must not be wired into paper_trading/ before gates pass."
+        },
+        "backtest": {
+          "status": "not_started",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 2 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": ""
+        },
+        "paper": {
+          "status": "not_started",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 3 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": ""
+        },
+        "live": {
+          "status": "not_started",
+          "updated_at": "2026-12-25",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 4 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": "Live remains locked by default."
+        }
+      }
+    }
+  ]
+}
