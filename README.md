@@ -39,7 +39,8 @@ Every stage ends with a measurement and an explicit go/no-go gate before the
 next stage starts. Each strategy pipeline is registered in the central
 repository at [`governance/pipelines/registry.json`](governance/pipelines/registry.json)
 with its stage, lifecycle status (`active`, `on_hold`, `blocked`, `completed`,
-`retired`), per-stage performance, issues and decision trail. See
+`retired`), allocation policy/tolerance, risk budget, security/model design,
+calibration/OOS substages, performance and breach/alert decision trail. See
 [`governance/README.md`](governance/README.md),
 [`governance/validation-gates.md`](governance/validation-gates.md) and
 [`governance/pipelines.md`](governance/pipelines.md) for the metrics (Sharpe,

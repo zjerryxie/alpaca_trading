@@ -1,7 +1,7 @@
 # Repository Governance
 
 Status: canonical  
-Last reviewed: 2026-12-25  
+Last reviewed: 2026-12-26
 Applies to: `research/`, `backtest/`, `paper_trading/`, `core/`, `docs/`
 
 This folder is the top-level policy and stage-gate authority for the whole
@@ -61,9 +61,9 @@ The detailed gates, metrics, parity checks and templates are in
 
 | Stage | Block | Purpose | Gate to advance |
 |---|---|---|---|
-| 1. Research | `research/` | Form hypothesis, define scope/data, run IS-only diagnostics | Documented thesis, data/cost model and frozen candidate parameters |
-| 2. Backtest | `backtest/` | Prove edge out-of-sample / walk-forward on historical data | Backtest OOS metrics meet thresholds; no OOS tuning; report written |
-| 3. Paper | `paper_trading/` | Prove forward execution, safety controls and parity with backtest | Paper duration/sample, metrics and >90% parity check pass; journal reconciled |
+| 1. Research | `research/` | Inherit allocation/risk policy; define security selection, model/data-cost design and IS-only diagnostics | Allocation band and risk budget approved; selection/model/calibration protocol documented; OOS reserved |
+| 2. Backtest | `backtest/` | IS-only calibration loop, freeze, then untouched OOS measurement with no tuning | Frozen calibration + OOS metrics/risk assessment pass; breaches recorded/reviewed |
+| 3. Paper | `paper_trading/` | Prove forward execution, safety controls, risk-limit monitoring and parity | Duration/sample, metrics, >90% parity, risk event review and journal reconciliation pass |
 | 4. Live | operational execution | Small-capital incubation of live slippage, fills and operations | Live incubation metrics and parity pass; explicit decision to scale or revert |
 
 Each gate is a **go/no-go** decision. If a gate fails, the strategy stays in
@@ -79,7 +79,10 @@ tracked from `research` to `live` with:
 - overall lifecycle status: `active`, `on_hold`, `blocked`, `completed`,
   `retired`;
 - `current_stage`, `next_step` and the stage gate state;
-- per-stage performance metrics, report paths, issues and decision trail.
+- registered allocation policy and deviation band, approved risk capital/limits,
+  research selection/model design;
+- IS calibration and frozen OOS sub-stage records, per-stage metrics, reports,
+  risk breaches/alert delivery and manual-review decisions.
 
 The schema, status vocabulary, update procedure and validation rules are in
 [Pipeline registry policy](pipelines.md). Check the registry with:
@@ -94,13 +97,16 @@ Registration is bookkeeping, not approval; the gates in
 
 ## Required artifacts by stage
 
-- **Research:** research note or `research/ideas/` entry, universe/scope from
-  `core/universes/`, IS-only diagnostic evidence, frozen candidate parameter set.
-- **Backtest:** `reports/backtest/` Markdown + JSON report, benchmark and
-  slippage evidence, and a decision record under `docs/decisions/`.
-- **Paper:** `reports/paper_trading/` Markdown + JSON reports, `logs/` order
-  journal reconciliation, execution parity comparison over the exact paper dates,
-  and a paper-run record under `docs/profiles/`.
+- **Research:** registered allocation policy/band and risk limits, research note,
+  universe/scope from `core/universes/`, security-selection/model/data-cost design,
+  IS diagnostic and calibration protocol, reserved OOS window.
+- **Backtest:** IS calibration trial log + freeze record; untouched OOS
+  `reports/backtest/` Markdown + JSON, benchmark/slippage/risk evidence and
+  breach/alert records, plus decision record under `docs/decisions/`.
+- **Paper:** `reports/paper_trading/` Markdown + JSON, `logs/` order journal and
+  reconciliation, execution parity and risk-limit assessment/breach/alert
+  records, and a paper-run record under `docs/profiles/`. The recurring scheduled
+  allocation review remains future scope, not an implemented process.
 - **Live:** explicit decision record, live safety checklist, small-capital
   incubation log, live-vs-paper/backtest parity review and scaling decision.
 

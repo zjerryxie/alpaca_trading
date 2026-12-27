@@ -27,7 +27,7 @@ def test_central_registry_exists_and_is_valid():
     assert path.is_file()
     registry = pr.load_registry(path)
     assert pr.validate_registry(registry) == []
-    assert registry["schema_version"] == 1
+    assert registry["schema_version"] == 2
     ids = {pipeline["id"] for pipeline in registry["pipelines"]}
     assert ids == {
         "strategy_1",
@@ -152,6 +152,51 @@ def test_registry_rejects_performance_on_later_stage():
     assert any("later stage cannot contain performance" in error for error in errors)
 
 
+def test_registry_requires_known_allocation_policy_and_valid_tolerance():
+    registry = _load()
+    pipeline = pr.get_pipeline(registry, "hybrid_sma_rsi")
+    pipeline["asset_allocation_policy"] = "missing_policy"
+    pipeline["allocation_tolerance_band_pct_points"]["equity_etf"] = 101
+    errors = _errors(registry)
+    assert any("unknown asset_allocation_policy" in error for error in errors)
+    assert any("tolerance bands must be between" in error for error in errors)
+
+
+def test_new_gate_cannot_pass_with_unapproved_risk_or_allocation_policy():
+    registry = _load()
+    pipeline = pr.get_pipeline(registry, "strategy_1")
+    pipeline["risk_limits"]["legacy_gate_exemptions"] = []
+    errors = _errors(registry)
+    assert any("passing a gate requires approved risk limits" in error for error in errors)
+    assert any("passing a gate requires approved allocation tolerance" in error for error in errors)
+
+
+def test_approved_risk_limits_require_explicit_budget_and_thresholds():
+    registry = _load()
+    pipeline = pr.get_pipeline(registry, "hybrid_sma_rsi")
+    pipeline["risk_limits"]["status"] = "approved"
+    errors = _errors(registry)
+    assert any("approved risk_limits require" in error for error in errors)
+
+
+def test_oos_requires_completed_frozen_calibration():
+    registry = _load()
+    pipeline = pr.get_pipeline(registry, "strategy_1")
+    pipeline["stages"]["backtest"]["sub_stages"]["calibration"]["parameters_frozen"] = False
+    errors = _errors(registry)
+    assert any("OOS validation requires completed calibration and frozen parameters" in error for error in errors)
+
+
+def test_risk_breach_requires_alert_delivery_and_review_record():
+    registry = _load()
+    pipeline = pr.get_pipeline(registry, "hybrid_sma_rsi")
+    pipeline["stages"]["backtest"]["sub_stages"]["oos_validation"]["risk_events"] = [
+        {"event_id": "risk-1", "occurred_at": "2026-12-26T16:00:00Z", "metric": "daily_var", "threshold": 2.0, "observed": 2.4, "alert_message": "Daily VaR threshold exceeded.", "alert_status": "sent", "review_status": "pending"}
+    ]
+    errors = _errors(registry)
+    assert any("missing required field 'alert_channel'" in error for error in errors)
+
+
 def test_registry_checks_existing_source_paths():
     registry = _load()
     pipeline = pr.get_pipeline(registry, "hybrid_sma_rsi")
@@ -191,6 +236,15 @@ def test_registry_cli_validate_list_and_show(capsys):
         "issues",
         "performance",
         "next_step",
+        "asset_allocation_policy",
+        "allocation_tolerance_band_pct_points",
+        "allocation_tolerance_status",
+        "risk_limits",
+        "security selection",
+        "calibration",
+        "oos_validation",
+        "risk_events",
+        "pending_manual",
     ],
 )
 def test_pipeline_policy_documents_status_model(marker):

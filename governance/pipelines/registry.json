@@ -1,7 +1,12 @@
 {
-  "schema_version": 1,
-  "updated_at": "2026-12-25",
-  "stages": ["research", "backtest", "paper", "live"],
+  "schema_version": 2,
+  "updated_at": "2026-12-26",
+  "stages": [
+    "research",
+    "backtest",
+    "paper",
+    "live"
+  ],
   "pipelines": [
     {
       "id": "strategy_1",
@@ -11,9 +16,12 @@
       "current_stage": "backtest",
       "next_step": "Hold at backtest: Gate 2 failed on OOS evidence (Sharpe below minimum, underperforms XLK buy-and-hold, walk-forward mixed). Rework with a fresh holdout, costs and a new decision record, or retire.",
       "registered_at": "2026-12-25",
-      "updated_at": "2026-12-25",
+      "updated_at": "2026-12-26",
       "scope": {
-        "symbols": ["TECL", "XLK"],
+        "symbols": [
+          "TECL",
+          "XLK"
+        ],
         "benchmark": "SPY",
         "universe": "ETF_universe"
       },
@@ -54,7 +62,9 @@
             "notes": "IS-only diagnostic; the IS winner was deliberately not adopted after seeing OOS."
           },
           "issues": [],
-          "notes": "Frozen defaults: fast 10, slow 63, 5 bps, $10,000, max order $1,000."
+          "notes": "Frozen defaults: fast 10, slow 63, 5 bps, $10,000, max order $1,000.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
         },
         "backtest": {
           "status": "failed",
@@ -77,7 +87,12 @@
               "walk_forward_mean_oos_return_pct": 5.03,
               "walk_forward_mean_excess_vs_spy_pct": 1.37,
               "walk_forward_mean_excess_vs_xlk_buy_and_hold_pct": -2.4,
-              "slippage_sweep_oos_0_5_10_25_bps_return_pct": [26.67, 25.79, 24.91, 22.32]
+              "slippage_sweep_oos_0_5_10_25_bps_return_pct": [
+                26.67,
+                25.79,
+                24.91,
+                22.32
+              ]
             },
             "report_paths": [
               "docs/profiles/strategy-1-run-2026-12-20.md"
@@ -110,7 +125,37 @@
               "resolved_at": null
             }
           ],
-          "notes": "Validation and evidence runs completed, but the gate failed. Do not advance to paper or live."
+          "notes": "Validation and evidence runs completed, but the gate failed. Do not advance to paper or live.",
+          "risk_events": [],
+          "sub_stages": {
+            "calibration": {
+              "status": "completed",
+              "data_split": "in_sample_only",
+              "parameters_frozen": true,
+              "trial_log_paths": [],
+              "report_paths": [
+                "docs/profiles/strategy-1-run-2026-12-20.md"
+              ],
+              "metrics": {},
+              "risk_events": [],
+              "risk_assessment_status": "not_assessed_legacy",
+              "notes": "Legacy IS parameter search/freeze predates this sub-stage schema; risk thresholds were not registered."
+            },
+            "oos_validation": {
+              "status": "completed",
+              "data_split": "untouched_out_of_sample",
+              "parameters_frozen": true,
+              "trial_log_paths": [],
+              "report_paths": [
+                "docs/profiles/strategy-1-run-2026-12-20.md"
+              ],
+              "metrics": {},
+              "risk_events": [],
+              "risk_assessment_status": "not_assessed_legacy",
+              "notes": "Legacy OOS result exists but VaR/drawdown limits were not registered; this run is not a breach assessment."
+            }
+          },
+          "risk_assessment_status": "not_assessed_legacy"
         },
         "paper": {
           "status": "not_started",
@@ -129,7 +174,9 @@
             "notes": "An exploratory 2026-12-20 paper invocation produced target CASH and submitted no orders; no gated paper period has started."
           },
           "issues": [],
-          "notes": ""
+          "notes": "",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
         },
         "live": {
           "status": "not_started",
@@ -148,9 +195,74 @@
             "notes": ""
           },
           "issues": [],
-          "notes": "Live remains locked by default."
+          "notes": "Live remains locked by default.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
         }
-      }
+      },
+      "asset_allocation_policy": "single_equity_etf_tactical_cash",
+      "allocation_tolerance_band_pct_points": {
+        "equity_etf": 5,
+        "fixed_income": 5,
+        "cash": 5
+      },
+      "risk_limits": {
+        "status": "pending_approval",
+        "capital_budget_usd": null,
+        "daily_var": {
+          "method": "historical",
+          "confidence_pct": 95,
+          "horizon_trading_days": 1,
+          "lookback_trading_days": 252,
+          "max_loss_pct_capital": null
+        },
+        "rolling_drawdown": {
+          "window_trading_days": 21,
+          "max_loss_pct_capital": null
+        },
+        "exposure_limits": {
+          "max_gross_exposure_pct": null,
+          "max_single_security_exposure_pct": null,
+          "max_single_issuer_exposure_pct": null
+        },
+        "notes": "Risk capital and loss thresholds await explicit owner approval; do not infer them from backtest outcomes.",
+        "legacy_gate_exemptions": [
+          "research:0006"
+        ],
+        "legacy_assessment_exemptions": [
+          "backtest.stage:legacy-2026-12-20",
+          "backtest.calibration:legacy-2026-12-20",
+          "backtest.oos_validation:legacy-2026-12-20"
+        ]
+      },
+      "research_design": {
+        "security_selection": {
+          "status": "documented",
+          "eligible_universe": "One user-selected ETF from core/universes/ETF_universe.json (TECL or XLK in recorded runs).",
+          "selection_rule": "Symbol is an explicit run/config input; no cross-sectional ranking. Strategy may hold the selected ETF or cash.",
+          "diagnostics": {
+            "methods_used": [
+              "liquidity_and_instrument_review"
+            ],
+            "rationale": "Correlation/factor regression is not required for this single-ETF timing hypothesis; document exposure and leveraged-ETF risk where TECL is selected."
+          }
+        },
+        "strategy_model": {
+          "model_type": "daily_single_asset_sma_crossover",
+          "specification": "Hold selected ETF when fast SMA exceeds slow SMA; otherwise target cash.",
+          "initial_parameters": {
+            "fast_window": 10,
+            "slow_window": 63,
+            "slippage_bps": 5.0
+          }
+        },
+        "data_cost_model": {
+          "status": "partially_documented",
+          "notes": "Record feed/adjustments, point-in-time availability, commissions, spread, slippage and benchmark before Gate 1; research diagnostics are not formal evidence."
+        }
+      },
+      "allocation_events": [],
+      "allocation_tolerance_status": "pending_approval"
     },
     {
       "id": "adaptive_trading",
@@ -160,9 +272,11 @@
       "current_stage": "research",
       "next_step": "Hold in research: v1 is frozen as an exploratory baseline only. Do not advance; any v2 needs new frozen parameters, a fresh unused holdout and a new decision record.",
       "registered_at": "2026-12-25",
-      "updated_at": "2026-12-25",
+      "updated_at": "2026-12-26",
       "scope": {
-        "symbols": ["XLK"],
+        "symbols": [
+          "XLK"
+        ],
         "benchmark": "SPY",
         "universe": "ETF_universe"
       },
@@ -194,7 +308,12 @@
               "extended_sharpe": 0.5,
               "extended_oos_return_pct": 0.76,
               "extended_oos_max_drawdown_pct": -9.16,
-              "extended_oos_slippage_sweep_0_5_10_25_bps_return_pct": [1.58, 0.76, -0.05, -2.43],
+              "extended_oos_slippage_sweep_0_5_10_25_bps_return_pct": [
+                1.58,
+                0.76,
+                -0.05,
+                -2.43
+              ],
               "extended_average_target_weight_pct": 18.5
             },
             "report_paths": [
@@ -237,7 +356,9 @@
               "resolved_at": "2026-12-22"
             }
           ],
-          "notes": "Corrected 2026 result is +3.52% (supersedes earlier +8.54%). Existing data cannot be reused as v2 evidence."
+          "notes": "Corrected 2026 result is +3.52% (supersedes earlier +8.54%). Existing data cannot be reused as v2 evidence.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
         },
         "backtest": {
           "status": "not_started",
@@ -256,7 +377,33 @@
             "notes": ""
           },
           "issues": [],
-          "notes": ""
+          "notes": "",
+          "risk_events": [],
+          "sub_stages": {
+            "calibration": {
+              "status": "not_started",
+              "data_split": "in_sample_only",
+              "parameters_frozen": false,
+              "trial_log_paths": [],
+              "report_paths": [],
+              "metrics": {},
+              "risk_events": [],
+              "risk_assessment_status": "not_run",
+              "notes": ""
+            },
+            "oos_validation": {
+              "status": "not_started",
+              "data_split": "untouched_out_of_sample",
+              "parameters_frozen": false,
+              "trial_log_paths": [],
+              "report_paths": [],
+              "metrics": {},
+              "risk_events": [],
+              "risk_assessment_status": "not_run",
+              "notes": ""
+            }
+          },
+          "risk_assessment_status": "not_run"
         },
         "paper": {
           "status": "not_started",
@@ -275,7 +422,9 @@
             "notes": "No execution adapter exists; no paper orders."
           },
           "issues": [],
-          "notes": ""
+          "notes": "",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
         },
         "live": {
           "status": "not_started",
@@ -294,9 +443,69 @@
             "notes": ""
           },
           "issues": [],
-          "notes": "Live remains locked by default."
+          "notes": "Live remains locked by default.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
         }
-      }
+      },
+      "asset_allocation_policy": "single_equity_etf_tactical_cash",
+      "allocation_tolerance_band_pct_points": {
+        "equity_etf": 5,
+        "fixed_income": 5,
+        "cash": 5
+      },
+      "risk_limits": {
+        "status": "pending_approval",
+        "capital_budget_usd": null,
+        "daily_var": {
+          "method": "historical",
+          "confidence_pct": 95,
+          "horizon_trading_days": 1,
+          "lookback_trading_days": 252,
+          "max_loss_pct_capital": null
+        },
+        "rolling_drawdown": {
+          "window_trading_days": 21,
+          "max_loss_pct_capital": null
+        },
+        "exposure_limits": {
+          "max_gross_exposure_pct": null,
+          "max_single_security_exposure_pct": null,
+          "max_single_issuer_exposure_pct": null
+        },
+        "notes": "Risk capital and loss thresholds await explicit owner approval; do not infer them from backtest outcomes.",
+        "legacy_gate_exemptions": [],
+        "legacy_assessment_exemptions": []
+      },
+      "research_design": {
+        "security_selection": {
+          "status": "documented",
+          "eligible_universe": "XLK from core/universes/ETF_universe.json.",
+          "selection_rule": "Single configured ETF; no issuer or cross-sectional selection. Dispatcher chooses trend/range behavior and may allocate to cash.",
+          "diagnostics": {
+            "methods_used": [
+              "regime_behavior_review"
+            ],
+            "rationale": "Factor regression is not required for this single-ETF regime/timing prototype; correlation diagnostics may be added if the universe expands."
+          }
+        },
+        "strategy_model": {
+          "model_type": "regime_dispatcher_with_trend_and_mean_reversion_sleeves",
+          "specification": "Slow-SMA slope dispatches between SMA/RSI trend and band mean-reversion targets.",
+          "initial_parameters": {
+            "regime_slow_window": 63,
+            "regime_slope_lookback": 10,
+            "mean_window": 20,
+            "band_std_mult": 2.0
+          }
+        },
+        "data_cost_model": {
+          "status": "partially_documented",
+          "notes": "Record feed/adjustments, point-in-time availability, commissions, spread, slippage and benchmark before Gate 1; research diagnostics are not formal evidence."
+        }
+      },
+      "allocation_events": [],
+      "allocation_tolerance_status": "pending_approval"
     },
     {
       "id": "hybrid_sma_rsi",
@@ -306,9 +515,11 @@
       "current_stage": "research",
       "next_step": "Continue research staging: document the thesis, data/cost model and an IS-only diagnostic before requesting Gate 1.",
       "registered_at": "2026-12-25",
-      "updated_at": "2026-12-25",
+      "updated_at": "2026-12-26",
       "scope": {
-        "symbols": ["XLK"],
+        "symbols": [
+          "XLK"
+        ],
         "benchmark": "SPY",
         "universe": "ETF_universe"
       },
@@ -349,7 +560,9 @@
               "resolved_at": null
             }
           ],
-          "notes": "Experimental prototype under research/; exploratory CLI only."
+          "notes": "Experimental prototype under research/; exploratory CLI only.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
         },
         "backtest": {
           "status": "not_started",
@@ -368,7 +581,33 @@
             "notes": ""
           },
           "issues": [],
-          "notes": ""
+          "notes": "",
+          "risk_events": [],
+          "sub_stages": {
+            "calibration": {
+              "status": "not_started",
+              "data_split": "in_sample_only",
+              "parameters_frozen": false,
+              "trial_log_paths": [],
+              "report_paths": [],
+              "metrics": {},
+              "risk_events": [],
+              "risk_assessment_status": "not_run",
+              "notes": ""
+            },
+            "oos_validation": {
+              "status": "not_started",
+              "data_split": "untouched_out_of_sample",
+              "parameters_frozen": false,
+              "trial_log_paths": [],
+              "report_paths": [],
+              "metrics": {},
+              "risk_events": [],
+              "risk_assessment_status": "not_run",
+              "notes": ""
+            }
+          },
+          "risk_assessment_status": "not_run"
         },
         "paper": {
           "status": "not_started",
@@ -387,7 +626,9 @@
             "notes": ""
           },
           "issues": [],
-          "notes": ""
+          "notes": "",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
         },
         "live": {
           "status": "not_started",
@@ -406,9 +647,68 @@
             "notes": ""
           },
           "issues": [],
-          "notes": "Live remains locked by default."
+          "notes": "Live remains locked by default.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
         }
-      }
+      },
+      "asset_allocation_policy": "single_equity_etf_tactical_cash",
+      "allocation_tolerance_band_pct_points": {
+        "equity_etf": 5,
+        "fixed_income": 5,
+        "cash": 5
+      },
+      "risk_limits": {
+        "status": "pending_approval",
+        "capital_budget_usd": null,
+        "daily_var": {
+          "method": "historical",
+          "confidence_pct": 95,
+          "horizon_trading_days": 1,
+          "lookback_trading_days": 252,
+          "max_loss_pct_capital": null
+        },
+        "rolling_drawdown": {
+          "window_trading_days": 21,
+          "max_loss_pct_capital": null
+        },
+        "exposure_limits": {
+          "max_gross_exposure_pct": null,
+          "max_single_security_exposure_pct": null,
+          "max_single_issuer_exposure_pct": null
+        },
+        "notes": "Risk capital and loss thresholds await explicit owner approval; do not infer them from backtest outcomes.",
+        "legacy_gate_exemptions": [],
+        "legacy_assessment_exemptions": []
+      },
+      "research_design": {
+        "security_selection": {
+          "status": "documented",
+          "eligible_universe": "XLK from core/universes/ETF_universe.json.",
+          "selection_rule": "Single configured ETF; no cross-sectional ranking or issuer selection.",
+          "diagnostics": {
+            "methods_used": [],
+            "rationale": "No correlation/factor analysis recorded; not required for this one-ETF timing prototype unless scope expands."
+          }
+        },
+        "strategy_model": {
+          "model_type": "sma_trend_filter_with_rsi_timing",
+          "specification": "Buy on RSI recovery through threshold while fast SMA is above slow SMA; exit on trend break or RSI exit event.",
+          "initial_parameters": {
+            "fast_window": 10,
+            "slow_window": 63,
+            "rsi_period": 14,
+            "rsi_buy": 40.0,
+            "rsi_sell": 70.0
+          }
+        },
+        "data_cost_model": {
+          "status": "partially_documented",
+          "notes": "Record feed/adjustments, point-in-time availability, commissions, spread, slippage and benchmark before Gate 1; research diagnostics are not formal evidence."
+        }
+      },
+      "allocation_events": [],
+      "allocation_tolerance_status": "pending_approval"
     },
     {
       "id": "mtf_rsi_pullback",
@@ -418,7 +718,7 @@
       "current_stage": "research",
       "next_step": "Hold in research: confirm data entitlements and produce a documented IS-only diagnostic with frozen parameters before requesting Gate 1.",
       "registered_at": "2026-12-25",
-      "updated_at": "2026-12-25",
+      "updated_at": "2026-12-26",
       "scope": {
         "symbols": [],
         "benchmark": "SPY",
@@ -467,7 +767,9 @@
               "resolved_at": null
             }
           ],
-          "notes": "Execution adapter exists inside research/ only; must not be wired into paper_trading/ before gates pass."
+          "notes": "Execution adapter exists inside research/ only; must not be wired into paper_trading/ before gates pass.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
         },
         "backtest": {
           "status": "not_started",
@@ -486,7 +788,33 @@
             "notes": ""
           },
           "issues": [],
-          "notes": ""
+          "notes": "",
+          "risk_events": [],
+          "sub_stages": {
+            "calibration": {
+              "status": "not_started",
+              "data_split": "in_sample_only",
+              "parameters_frozen": false,
+              "trial_log_paths": [],
+              "report_paths": [],
+              "metrics": {},
+              "risk_events": [],
+              "risk_assessment_status": "not_run",
+              "notes": ""
+            },
+            "oos_validation": {
+              "status": "not_started",
+              "data_split": "untouched_out_of_sample",
+              "parameters_frozen": false,
+              "trial_log_paths": [],
+              "report_paths": [],
+              "metrics": {},
+              "risk_events": [],
+              "risk_assessment_status": "not_run",
+              "notes": ""
+            }
+          },
+          "risk_assessment_status": "not_run"
         },
         "paper": {
           "status": "not_started",
@@ -505,7 +833,9 @@
             "notes": ""
           },
           "issues": [],
-          "notes": ""
+          "notes": "",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
         },
         "live": {
           "status": "not_started",
@@ -524,9 +854,70 @@
             "notes": ""
           },
           "issues": [],
-          "notes": "Live remains locked by default."
+          "notes": "Live remains locked by default.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
         }
-      }
+      },
+      "asset_allocation_policy": "single_equity_etf_tactical_cash",
+      "allocation_tolerance_band_pct_points": {
+        "equity_etf": 5,
+        "fixed_income": 5,
+        "cash": 5
+      },
+      "risk_limits": {
+        "status": "pending_approval",
+        "capital_budget_usd": null,
+        "daily_var": {
+          "method": "historical",
+          "confidence_pct": 95,
+          "horizon_trading_days": 1,
+          "lookback_trading_days": 252,
+          "max_loss_pct_capital": null
+        },
+        "rolling_drawdown": {
+          "window_trading_days": 21,
+          "max_loss_pct_capital": null
+        },
+        "exposure_limits": {
+          "max_gross_exposure_pct": null,
+          "max_single_security_exposure_pct": null,
+          "max_single_issuer_exposure_pct": null
+        },
+        "notes": "Risk capital and loss thresholds await explicit owner approval; do not infer them from backtest outcomes.",
+        "legacy_gate_exemptions": [],
+        "legacy_assessment_exemptions": []
+      },
+      "research_design": {
+        "security_selection": {
+          "status": "incomplete",
+          "eligible_universe": "Starter universe in research/strategies/mtf_rsi_pullback/config.py; registry scope symbols are not yet frozen.",
+          "selection_rule": "Prototype scans starter symbols; exact eligibility, ranking, concentration, and selection/review rule still require documentation.",
+          "diagnostics": {
+            "methods_used": [],
+            "rationale": "Document point-in-time selection and per-symbol liquidity/data-entitlement checks; add correlation/sector or factor analysis if cross-sectional diversification is part of the design. Bond-factor analysis is irrelevant unless a bond sleeve is added."
+          }
+        },
+        "strategy_model": {
+          "model_type": "multi_timeframe_trend_pullback",
+          "specification": "Daily trend filter, 4H RSI pullback entry, ATR brackets and RSI exit.",
+          "initial_parameters": {
+            "daily_sma": 200,
+            "daily_ema": 50,
+            "rsi_period": 14,
+            "rsi_entry": 35.0,
+            "rsi_exit": 68.0,
+            "atr_stop_multiple": 2.0,
+            "atr_take_profit_multiple": 4.0
+          }
+        },
+        "data_cost_model": {
+          "status": "partially_documented",
+          "notes": "Record feed/adjustments, point-in-time availability, commissions, spread, slippage and benchmark before Gate 1; research diagnostics are not formal evidence."
+        }
+      },
+      "allocation_events": [],
+      "allocation_tolerance_status": "pending_approval"
     }
   ]
 }

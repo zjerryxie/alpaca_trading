@@ -18,6 +18,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_REGISTRY_PATH = REPO_ROOT / "governance" / "pipelines" / "registry.json"
+DEFAULT_ALLOCATION_POLICIES_PATH = REPO_ROOT / "governance" / "allocations" / "policies.json"
 
 STAGES = ("research", "backtest", "paper", "live")
 LIFECYCLE_STATUSES = ("active", "on_hold", "blocked", "completed", "retired")
@@ -47,10 +48,16 @@ _PIPELINE_REQUIRED = (
     "registered_at",
     "updated_at",
     "scope",
+    "asset_allocation_policy",
+    "allocation_tolerance_band_pct_points",
+    "allocation_tolerance_status",
+    "risk_limits",
+    "allocation_events",
+    "research_design",
     "source_paths",
     "stages",
 )
-_STAGE_REQUIRED = ("status", "updated_at", "gate", "performance", "issues", "notes")
+_STAGE_REQUIRED = ("status", "updated_at", "gate", "performance", "issues", "risk_events", "risk_assessment_status", "notes")
 _GATE_REQUIRED = (
     "status",
     "outcome",
@@ -203,6 +210,12 @@ def _validate_stage(
         errors.append(f"{where}: invalid stage status {status!r}.")
     if not _is_date(stage.get("updated_at")):
         errors.append(f"{where}: updated_at must be YYYY-MM-DD.")
+    if stage.get("risk_assessment_status") not in ("not_run", "assessed", "not_assessed_legacy"):
+        errors.append(f"{where}: invalid risk_assessment_status.")
+    if stage.get("risk_assessment_status") == "not_assessed_legacy" and stage_name not in ("backtest", "paper"):
+        errors.append(f"{where}: legacy risk assessment is only valid for historical backtest/paper stages.")
+    if stage.get("risk_assessment_status") == "assessed" and not isinstance(stage.get("risk_events"), list):
+        errors.append(f"{where}: assessed risk requires risk_events list.")
 
     gate = stage.get("gate")
     _validate_gate(gate, where, errors, repo_root, check_paths)
@@ -279,6 +292,129 @@ def _validate_stage(
         errors.append(f"{where}: notes must be a string.")
 
 
+def _validate_risk_limits(risk_limits: Any, where: str, errors: list[str]) -> None:
+    if not isinstance(risk_limits, dict):
+        errors.append(f"{where}: risk_limits must be an object.")
+        return
+    if risk_limits.get("status") not in ("pending_approval", "approved"):
+        errors.append(f"{where}: risk_limits.status must be pending_approval or approved.")
+    budget = risk_limits.get("capital_budget_usd")
+    if budget is not None and (not isinstance(budget, (int, float)) or budget <= 0):
+        errors.append(f"{where}: capital_budget_usd must be positive or null.")
+    daily_var = risk_limits.get("daily_var")
+    if not isinstance(daily_var, dict):
+        errors.append(f"{where}: daily_var must be an object.")
+    else:
+        if daily_var.get("method") not in ("historical", "parametric", "monte_carlo"):
+            errors.append(f"{where}: daily_var.method is invalid.")
+        confidence = daily_var.get("confidence_pct")
+        if not isinstance(confidence, (int, float)) or not 0 < confidence < 100:
+            errors.append(f"{where}: daily_var.confidence_pct must be between 0 and 100.")
+        if daily_var.get("horizon_trading_days") != 1:
+            errors.append(f"{where}: daily_var.horizon_trading_days must be 1.")
+        if daily_var.get("lookback_trading_days", 0) < 60:
+            errors.append(f"{where}: daily_var lookback must be at least 60 trading days.")
+        limit = daily_var.get("max_loss_pct_capital")
+        if limit is not None and (not isinstance(limit, (int, float)) or not 0 < limit <= 100):
+            errors.append(f"{where}: daily VaR limit must be a positive percentage or null.")
+    drawdown = risk_limits.get("rolling_drawdown")
+    if not isinstance(drawdown, dict):
+        errors.append(f"{where}: rolling_drawdown must be an object.")
+    else:
+        if drawdown.get("window_trading_days") != 21:
+            errors.append(f"{where}: rolling_drawdown window must be 21 trading days.")
+        limit = drawdown.get("max_loss_pct_capital")
+        if limit is not None and (not isinstance(limit, (int, float)) or not 0 < limit <= 100):
+            errors.append(f"{where}: rolling drawdown limit must be a positive percentage or null.")
+    exposure = risk_limits.get("exposure_limits")
+    if not isinstance(exposure, dict):
+        errors.append(f"{where}: exposure_limits must be an object.")
+    elif exposure.get("max_gross_exposure_pct") is not None and not 0 < exposure["max_gross_exposure_pct"] <= 100:
+        errors.append(f"{where}: max_gross_exposure_pct must be in (0, 100] or null.")
+
+
+def _validate_risk_events(events: Any, where: str, errors: list[str]) -> None:
+    if not isinstance(events, list):
+        errors.append(f"{where}: risk_events must be a list.")
+        return
+    required = ("event_id", "occurred_at", "metric", "threshold", "observed", "alert_message", "alert_status", "alert_channel", "review_status")
+    for index, event in enumerate(events):
+        event_where = f"{where}[{index}]"
+        if not isinstance(event, dict):
+            errors.append(f"{event_where}: risk event must be an object.")
+            continue
+        for field in required:
+            if field not in event:
+                errors.append(f"{event_where}: missing required field '{field}'.")
+        if not _is_nonempty_str(event.get("event_id")) or not _is_nonempty_str(event.get("metric")):
+            errors.append(f"{event_where}: event_id and metric must be non-empty strings.")
+        if not _is_nonempty_str(event.get("occurred_at")):
+            errors.append(f"{event_where}: occurred_at must be a timestamp/string.")
+        if not _is_nonempty_str(event.get("alert_message")):
+            errors.append(f"{event_where}: alert_message must be recorded.")
+        if event.get("alert_status") not in ("sent", "failed", "pending_manual"):
+            errors.append(f"{event_where}: alert_status must record delivery outcome.")
+        if event.get("review_status") not in ("pending", "reviewed", "resolved"):
+            errors.append(f"{event_where}: invalid review_status.")
+
+
+def _validate_allocation_events(events: Any, where: str, errors: list[str]) -> None:
+    if not isinstance(events, list):
+        errors.append(f"{where}: allocation_events must be a list.")
+        return
+    required = ("event_id", "occurred_at", "asset_class", "target_pct", "actual_pct", "deviation_pct_points", "allowed_band_pct_points", "alert_message", "alert_status", "alert_channel", "review_status")
+    for index, event in enumerate(events):
+        event_where = f"{where}[{index}]"
+        if not isinstance(event, dict):
+            errors.append(f"{event_where}: allocation event must be an object.")
+            continue
+        for field in required:
+            if field not in event:
+                errors.append(f"{event_where}: missing required field '{field}'.")
+        if event.get("alert_status") not in ("sent", "failed", "pending_manual"):
+            errors.append(f"{event_where}: alert_status must record delivery outcome.")
+        if event.get("review_status") not in ("pending", "reviewed", "resolved"):
+            errors.append(f"{event_where}: invalid review_status.")
+
+
+def _validate_backtest_substages(backtest: Any, where: str, errors: list[str]) -> None:
+    if not isinstance(backtest, dict):
+        return
+    substages = backtest.get("sub_stages")
+    if not isinstance(substages, dict) or set(substages) != {"calibration", "oos_validation"}:
+        errors.append(f"{where}: backtest.sub_stages must contain calibration and oos_validation.")
+        return
+    for name, required_data_split in (("calibration", "in_sample_only"), ("oos_validation", "untouched_out_of_sample")):
+        sub = substages[name]
+        sub_where = f"{where}.sub_stages.{name}"
+        if not isinstance(sub, dict):
+            errors.append(f"{sub_where}: sub-stage must be an object.")
+            continue
+        if sub.get("status") not in ("not_started", "active", "on_hold", "completed", "failed"):
+            errors.append(f"{sub_where}: invalid status.")
+        if sub.get("data_split") != required_data_split:
+            errors.append(f"{sub_where}: data_split must be {required_data_split}.")
+        if not isinstance(sub.get("parameters_frozen"), bool):
+            errors.append(f"{sub_where}: parameters_frozen must be boolean.")
+        if not isinstance(sub.get("trial_log_paths"), list) or not isinstance(sub.get("report_paths"), list):
+            errors.append(f"{sub_where}: trial_log_paths and report_paths must be lists.")
+        if not isinstance(sub.get("metrics"), dict):
+            errors.append(f"{sub_where}: metrics must be an object.")
+        assessment = sub.get("risk_assessment_status")
+        if assessment not in ("not_run", "assessed", "not_assessed_legacy"):
+            errors.append(f"{sub_where}: invalid risk_assessment_status.")
+        if sub.get("status") in ("completed", "failed") and assessment == "not_run":
+            errors.append(f"{sub_where}: evaluated sub-stage must record its risk assessment status.")
+        _validate_risk_events(sub.get("risk_events"), f"{sub_where}.risk_events", errors)
+    calibration = substages["calibration"]
+    oos = substages["oos_validation"]
+    if isinstance(oos, dict) and oos.get("status") != "not_started":
+        if not isinstance(calibration, dict) or calibration.get("status") != "completed" or calibration.get("parameters_frozen") is not True:
+            errors.append(f"{where}: OOS validation requires completed calibration and frozen parameters.")
+    if isinstance(oos, dict) and oos.get("status") in ("completed", "failed") and oos.get("parameters_frozen") is not True:
+        errors.append(f"{where}: evaluated OOS must use frozen parameters.")
+
+
 def _validate_pipeline(
     pipeline: Any,
     index: int,
@@ -286,6 +422,7 @@ def _validate_pipeline(
     repo_root: Path,
     check_paths: bool,
     seen_pipeline_ids: set[str],
+    allocation_policy_ids: set[str],
 ) -> None:
     where = f"pipelines[{index}]"
     if not isinstance(pipeline, dict):
@@ -324,6 +461,45 @@ def _validate_pipeline(
 
     if not isinstance(pipeline.get("scope"), dict):
         errors.append(f"{where}: scope must be an object.")
+    allocation_policy = pipeline.get("asset_allocation_policy")
+    if allocation_policy not in allocation_policy_ids:
+        errors.append(f"{where}: unknown asset_allocation_policy {allocation_policy!r}.")
+    tolerance = pipeline.get("allocation_tolerance_band_pct_points")
+    if not isinstance(tolerance, dict) or not tolerance:
+        errors.append(f"{where}: allocation_tolerance_band_pct_points must be a non-empty object.")
+    elif any(not isinstance(value, (int, float)) or not 0 <= value <= 100 for value in tolerance.values()):
+        errors.append(f"{where}: allocation tolerance bands must be between 0 and 100 percentage points.")
+    elif allocation_policy in allocation_policy_ids and set(tolerance) != allocation_policy_ids[allocation_policy]:
+        errors.append(f"{where}: tolerance band keys must exactly match the allocation policy asset classes.")
+    if pipeline.get("allocation_tolerance_status") not in ("pending_approval", "approved"):
+        errors.append(f"{where}: allocation_tolerance_status must be pending_approval or approved.")
+    _validate_risk_limits(pipeline.get("risk_limits"), f"{where}.risk_limits", errors)
+    _validate_allocation_events(pipeline.get("allocation_events"), f"{where}.allocation_events", errors)
+    risk_limits = pipeline.get("risk_limits")
+    if isinstance(risk_limits, dict) and risk_limits.get("status") == "approved":
+        required_limits = [
+            risk_limits.get("capital_budget_usd"),
+            (risk_limits.get("daily_var") or {}).get("max_loss_pct_capital"),
+            (risk_limits.get("rolling_drawdown") or {}).get("max_loss_pct_capital"),
+            (risk_limits.get("exposure_limits") or {}).get("max_gross_exposure_pct"),
+            (risk_limits.get("exposure_limits") or {}).get("max_single_security_exposure_pct"),
+        ]
+        if any(value is None for value in required_limits):
+            errors.append(f"{where}: approved risk_limits require capital, VaR, drawdown and exposure thresholds.")
+    research_design = pipeline.get("research_design")
+    if not isinstance(research_design, dict):
+        errors.append(f"{where}: research_design must be an object.")
+    else:
+        for field in ("security_selection", "strategy_model", "data_cost_model"):
+            if not isinstance(research_design.get(field), dict):
+                errors.append(f"{where}: research_design.{field} must be an object.")
+        selection = research_design.get("security_selection", {})
+        if isinstance(selection, dict):
+            if selection.get("status") not in ("documented", "incomplete", "not_applicable"):
+                errors.append(f"{where}: security_selection.status is invalid.")
+            diagnostics = selection.get("diagnostics")
+            if not isinstance(diagnostics, dict) or not isinstance(diagnostics.get("methods_used"), list):
+                errors.append(f"{where}: security_selection.diagnostics.methods_used must be a list.")
 
     source_paths = pipeline.get("source_paths")
     if not isinstance(source_paths, list) or not source_paths:
@@ -358,6 +534,48 @@ def _validate_pipeline(
                 check_paths,
                 seen_issue_ids,
             )
+            stage_record = stages[stage_name]
+            if isinstance(stage_record, dict):
+                _validate_risk_events(
+                    stage_record.get("risk_events"),
+                    f"{where}.stages.{stage_name}.risk_events",
+                    errors,
+                )
+    _validate_backtest_substages(stages.get("backtest"), f"{where}.stages.backtest", errors)
+    risk_config = pipeline.get("risk_limits") if isinstance(pipeline.get("risk_limits"), dict) else {}
+    risk_is_approved = risk_config.get("status") == "approved"
+    legacy_exemptions = set(risk_config.get("legacy_gate_exemptions", []))
+    for gate_stage, record in stages.items():
+        if not isinstance(record, dict):
+            continue
+        gate = record.get("gate") if isinstance(record.get("gate"), dict) else {}
+        exemption_key = f"{gate_stage}:{gate.get('decision_id')}"
+        if gate.get("status") == "passed" and exemption_key not in legacy_exemptions:
+            if not risk_is_approved:
+                errors.append(f"{where}.stages.{gate_stage}: passing a gate requires approved risk limits.")
+            if pipeline.get("allocation_tolerance_status") != "approved":
+                errors.append(f"{where}.stages.{gate_stage}: passing a gate requires approved allocation tolerance.")
+    backtest_record = stages.get("backtest", {})
+    sub_stages = backtest_record.get("sub_stages", {}) if isinstance(backtest_record, dict) else {}
+    if isinstance(sub_stages, dict):
+        legacy_assessment_exemptions = set(risk_config.get("legacy_assessment_exemptions", []))
+        for name, sub in sub_stages.items():
+            if isinstance(sub, dict) and sub.get("status") in ("completed", "failed"):
+                if sub.get("risk_assessment_status") == "assessed" and not risk_is_approved:
+                    errors.append(f"{where}.stages.backtest.sub_stages.{name}: risk assessment requires approved risk limits.")
+                if sub.get("status") in ("active", "completed", "failed") and sub.get("risk_assessment_status") != "not_assessed_legacy" and pipeline.get("allocation_tolerance_status") != "approved":
+                    errors.append(f"{where}.stages.backtest.sub_stages.{name}: formal backtest requires approved allocation tolerance.")
+                if sub.get("risk_assessment_status") == "not_assessed_legacy" and f"backtest.{name}:legacy-2026-12-20" not in legacy_assessment_exemptions:
+                    errors.append(f"{where}.stages.backtest.sub_stages.{name}: legacy risk assessment needs an explicit exemption record.")
+    if isinstance(backtest_record, dict) and backtest_record.get("risk_assessment_status") == "not_assessed_legacy" and "backtest.stage:legacy-2026-12-20" not in set(risk_config.get("legacy_assessment_exemptions", [])):
+        errors.append(f"{where}.stages.backtest: legacy risk assessment needs an explicit exemption record.")
+    if current_stage in ("paper", "live") and not risk_is_approved:
+        errors.append(f"{where}: paper/live requires approved risk limits.")
+    if current_stage in ("paper", "live") and pipeline.get("allocation_tolerance_status") != "approved":
+        errors.append(f"{where}: paper/live requires approved allocation tolerance.")
+    if current_stage in STAGES and STAGES.index(current_stage) < STAGES.index("backtest") and isinstance(sub_stages, dict):
+        if any(isinstance(sub, dict) and sub.get("status") != "not_started" for sub in sub_stages.values()):
+            errors.append(f"{where}: backtest sub-stages cannot start before the pipeline reaches backtest.")
     if missing or current_stage not in STAGES:
         return
 
@@ -452,6 +670,34 @@ def _validate_pipeline(
         errors.append(f"{where}: retired pipeline cannot also be completed.")
 
 
+def _load_allocation_policy_ids(repo_root: Path, errors: list[str]) -> dict[str, set[str]]:
+    path = repo_root / "governance" / "allocations" / "policies.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        errors.append(f"Cannot load allocation policy catalog {path}: {exc}.")
+        return {}
+    policies = data.get("policies") if isinstance(data, dict) else None
+    if not isinstance(policies, dict) or not policies:
+        errors.append("Allocation policy catalog must contain a non-empty policies object.")
+        return {}
+    policy_classes: dict[str, set[str]] = {}
+    for policy_id, policy in policies.items():
+        if not isinstance(policy, dict):
+            errors.append(f"Allocation policy {policy_id!r} must be an object.")
+            continue
+        weights = policy.get("target_weights_pct")
+        if not isinstance(weights, dict) or not weights:
+            errors.append(f"Allocation policy {policy_id!r} needs target_weights_pct.")
+            continue
+        if any(not isinstance(value, (int, float)) or value < 0 or value > 100 for value in weights.values()):
+            errors.append(f"Allocation policy {policy_id!r} weights must be between 0 and 100.")
+        elif abs(sum(weights.values()) - 100) > 0.01:
+            errors.append(f"Allocation policy {policy_id!r} weights must sum to 100%.")
+        policy_classes[policy_id] = set(weights)
+    return policy_classes
+
+
 def validate_registry(
     registry: Any,
     *,
@@ -463,12 +709,13 @@ def validate_registry(
     errors: list[str] = []
     if not isinstance(registry, dict):
         return ["Registry root must be a JSON object."]
-    if registry.get("schema_version") != 1:
-        errors.append("schema_version must be 1.")
+    if registry.get("schema_version") != 2:
+        errors.append("schema_version must be 2.")
     if not _is_date(registry.get("updated_at")):
         errors.append("updated_at must be YYYY-MM-DD.")
     if registry.get("stages") != list(STAGES):
         errors.append(f"stages must be exactly {list(STAGES)}.")
+    allocation_policy_ids = _load_allocation_policy_ids(root, errors)
     pipelines = registry.get("pipelines")
     if not isinstance(pipelines, list):
         errors.append("pipelines must be a list.")
@@ -476,7 +723,7 @@ def validate_registry(
     seen_ids: set[str] = set()
     for idx, pipeline in enumerate(pipelines):
         _validate_pipeline(
-            pipeline, idx, errors, root, check_paths, seen_ids
+            pipeline, idx, errors, root, check_paths, seen_ids, allocation_policy_ids
         )
     return errors
 
@@ -495,28 +742,28 @@ def validate_registry_file(
 
 def _format_list(registry: dict[str, Any]) -> str:
     rows = [
-        ("ID", "STAGE", "LIFECYCLE", "STAGE_STATUS", "NEXT_STEP"),
+        ("ID", "STAGE", "LIFECYCLE", "STAGE_STATUS", "ALLOCATION / BAND", "RISK", "NEXT_STEP"),
     ]
     for pipeline in registry.get("pipelines", []):
         stage_name = pipeline.get("current_stage")
         stage = pipeline.get("stages", {}).get(stage_name, {})
+        risk = pipeline.get("risk_limits", {})
         rows.append(
             (
                 pipeline.get("id", ""),
                 stage_name or "",
                 pipeline.get("lifecycle_status", ""),
                 stage.get("status", ""),
+                f"{pipeline.get('asset_allocation_policy', '')} ±{max(pipeline.get('allocation_tolerance_band_pct_points', {}).values(), default=0)}pp ({pipeline.get('allocation_tolerance_status', '')})",
+                risk.get("status", ""),
                 pipeline.get("next_step", ""),
             )
         )
-    widths = [
-        max(len(str(row[i])) for row in rows[:-1] or rows)
-        for i in range(4)
-    ]
+    widths = [max(len(str(row[i])) for row in rows) for i in range(6)]
     lines = []
     for row in rows:
-        line = "  ".join(str(row[i]).ljust(widths[i]) for i in range(4))
-        lines.append(f"{line}  {row[4]}".rstrip())
+        line = "  ".join(str(row[i]).ljust(widths[i]) for i in range(6))
+        lines.append(f"{line}  {row[6]}".rstrip())
     return "\n".join(lines)
 
 

@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-26",
+  "policies": {
+    "balanced_60_30_10": {
+      "name": "Balanced 60/30/10",
+      "target_weights_pct": {
+        "equity": 60,
+        "fixed_income": 30,
+        "cash": 10
+      },
+      "tactical_ranges_pct": {},
+      "notes": "Illustrative policy allocation. A pipeline may reference it only with an explicitly approved tolerance band and security-selection mandate."
+    },
+    "single_equity_etf_tactical_cash": {
+      "name": "Single equity ETF with strategy-controlled cash",
+      "target_weights_pct": {
+        "equity_etf": 100,
+        "fixed_income": 0,
+        "cash": 0
+      },
+      "tactical_ranges_pct": {
+        "equity_etf": {"min": 0, "max": 100},
+        "fixed_income": {"min": 0, "max": 0},
+        "cash": {"min": 0, "max": 100}
+      },
+      "notes": "For long-only single-ETF models that may move to cash by signal. Cash/equity shifts inside these declared tactical ranges are model targets, not allocation-drift breaches; out-of-range actual weights still alert."
+    }
+  },
+  "scheduled_rebalance_review": {
+    "status": "future_scope_not_implemented",
+    "notes": "A recurring portfolio-allocation review cadence is a future operational enhancement. Current policy requires event-driven alerts and documented manual review when tolerance bands are exceeded."
+  }
+}

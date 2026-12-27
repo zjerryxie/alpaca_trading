@@ -1,7 +1,7 @@
 # Backtest and Evidence
 
 Status: canonical  
-Last reviewed: 2026-12-22  
+Last reviewed: 2026-12-26
 Source files: `backtest/engine.py`, `backtest/evidence.py`, `backtest/portfolio_engine.py`, `research/strategies/mtf_rsi_pullback/backtest.py`
 
 ## Summary
@@ -13,13 +13,16 @@ slippage sweep.
 
 A result is not decision-grade until it has:
 
-1. a frozen parameter set,
-2. an out-of-sample window,
-3. realistic costs/slippage,
-4. a benchmark,
-5. a paper record.
+1. a registered portfolio allocation/tolerance and approved pipeline risk budget,
+2. a reproducible security-selection and strategy/model specification,
+3. an IS-only calibration log and frozen full design,
+4. an untouched out-of-sample window,
+5. realistic costs/slippage, allocation-matched benchmark and risk-limit assessment,
+6. a paper record with forward risk monitoring and breach/alert review.
 
-The code supplies mechanical pieces 2–4. You must assemble 1 and 5 honestly.
+The code supplies mechanical backtest pieces; governance requires operators to
+record calibration, freeze, OOS risk events and paper evidence honestly. Automated
+risk alert delivery is not yet implemented merely by this policy.
 Formal promotion thresholds and the go/no-go decision record are defined in
 [Validation gates](../governance/validation-gates.md).
 
@@ -127,10 +130,12 @@ buy-and-hold of the same ETF, plus a cross-fold slippage sweep. The default
 window is `2018-01-01` to `2026-12-18` so the folds span multiple regimes. No
 parameter is fitted in this mode.
 
-`--mode strategy1-research` (`run_strategy_1_research()`) is the separate calibration
-stage. It searches a small fast/slow grid on IS bars only, ranks by IS Sharpe,
-and reserves the OOS tail. It never writes config. A candidate must be
-deliberately frozen before `strategy1-validate` or `paper_trading.cli --strategy strategy_1` uses it.
+`--mode strategy1-research` (`run_strategy_1_research()`) is an exploratory IS-only
+diagnostic: it searches a small fast/slow grid, ranks candidates and reserves
+the OOS tail. It never writes config and is not, by itself, the formal Stage 2A
+calibration/freeze record. Formal calibration trials and the chosen frozen
+candidate must be recorded under the pipeline's backtest sub-stage before
+`strategy1-validate` is treated as Gate 2 OOS evidence.
 
 ## Cost model limits
 
@@ -159,13 +164,13 @@ profile (see the [run record](profiles/adaptive-trading-run-2026-12-22.md)):
 
 ## Recommended workflow
 
-1. Stage the idea in `research/`; run IS-only research (`--mode strategy1-research` for strategy_1) if parameter selection is needed.
-2. Copy the chosen parameters into `core/` config/code deliberately and freeze them.
-3. Run validation (`--mode strategy1-validate`, walk-forward OOS) or evidence (`--mode strategy1-evidence` / `--mode evidence`) with a benchmark.
-4. Inspect OOS and the slippage sweep. Do not tune parameters afterward.
-5. Run paper trading (`python -m paper_trading.cli`) with the same parameters.
-6. Reconcile the journal and compare fills where possible.
-7. Only then discuss the result as evidence, and still call it exploratory.
+1. Register the pipeline's allocation policy/tolerance and get its risk budget/limits approved.
+2. Stage security-selection, model, data/cost and benchmark design in `research/`; run only exploratory IS diagnostics and reserve OOS.
+3. In backtest Stage 2A, log IS-only calibration trials, select a robust candidate and record the full-design freeze.
+4. Run Stage 2B validation (`--mode strategy1-validate` / evidence) on untouched OOS with frozen rules; record VaR, rolling drawdown, exposures and any breaches/alerts.
+5. Inspect OOS and slippage results. Do not tune afterward; changed designs require a fresh holdout.
+6. Run paper trading only after Gate 2, using the same frozen design and recording forward risk events/alert delivery.
+7. Reconcile journal, parity and manual risk-breach dispositions before considering a later gate.
 
 See [Runbook](runbook.md).
 

@@ -1,7 +1,7 @@
 # Validation Gates and Metrics
 
 Status: canonical  
-Last reviewed: 2026-12-25  
+Last reviewed: 2026-12-26
 Applies to: every strategy in `research/`, `backtest/`, and `paper_trading/`
 
 This is the repository's four-stage validation and promotion policy. It is
@@ -12,10 +12,10 @@ research staging made an explicit first stage.
 ## Stage sequence
 
 ```text
-1. Research (staging, IS only)
-        ↓  Gate 1: frozen thesis + parameters + data/cost model
-2. Historical Backtest (OOS / walk-forward, frozen)
-        ↓  Gate 2: OOS metrics pass, no contamination, report written
+1. Research (mandate, selection/model design, IS diagnostics)
+        ↓  Gate 1: allocation/risk approved + frozen design/protocol + OOS reserved
+2. Historical Backtest (IS calibration loop → frozen OOS / walk-forward)
+        ↓  Gate 2: frozen OOS metrics/risk pass, no contamination, report written
 3. Forward Paper Trading (limit orders, live data, frozen rules)
         ↓  Gate 3: duration/sample + paper metrics + parity > 90%
 4. Live Small-Capital Incubation (4+ weeks, explicit approval)
@@ -43,34 +43,68 @@ pretending it is evidence.
   duplicates.
 - Run only in-sample (IS) diagnostics. Reserve an untouched OOS window and
   record it before looking at it.
+- Inherit asset-class targets from the registered governance allocation policy;
+  research does not choose or tune policy weights. At registration, record the
+  allowed percentage-point tolerance band and pipeline risk limits (capital
+  budget, daily VaR, rolling drawdown and exposure constraints).
 - Define the hypothesis, data source, cost/slippage assumptions, benchmark and
   strategy-specific success thresholds before evaluation.
-- Freeze the candidate parameter set in `core/` config/code or an explicit
-  decision record. Research never writes production config automatically.
-- Output: research note/idea, data/scope definition, IS diagnostic result,
-  frozen candidate parameter set and rule specification.
+- Document reproducible security-selection rules per sleeve and the diagnostics
+  appropriate to the strategy (e.g. correlation/regression/factor attribution,
+  or liquidity/credit/duration analysis). These are selected by relevance, not
+  mandatory rituals.
+- Specify the model form, decision/rebalance rules, cash behavior, initial
+  parameters, IS calibration objective/trial protocol and reserved untouched OOS
+  window. The final parameter freeze occurs after Stage 2A calibration, not in
+  research.
+- Output: research note, scope/security selection, model specification, data/cost
+  model, IS-only diagnostics, initial parameters, calibration protocol and
+  reserved OOS definition.
 
-**Gate 1 — admit to backtest:** the thesis is written, data and realistic costs
-are available, the IS diagnostic is documented, parameters are frozen, and the
-OOS holdout has not been used. Research is still exploratory; passing this gate
-only permits formal historical validation.
+**Gate 1 — admit to formal backtest:** the allocation policy/band is registered,
+risk capital and thresholds are explicitly approved, the thesis/selection/model
+design and realistic data/cost assumptions are documented, the IS diagnostic
+and calibration protocol are recorded, and the OOS holdout is reserved and
+untouched. Passing Gate 1 permits IS calibration; it does not permit OOS
+inspection or paper trading.
 
 ## Stage 2 — Historical Backtest (OOS / walk-forward)
 
-**Goal:** prove the statistical edge exists across multiple market regimes, not
-just in a lucky recent window.
+**Goal:** calibrate only on IS data, freeze the full design, then measure it on
+untouched OOS data without tuning.
 
-- Use frozen parameters only. Evaluate on an untouched OOS split and/or
-  walk-forward folds with realistic costs and slippage.
-- Report SPY and same-asset buy-and-hold benchmarks; report max drawdown,
-  Sharpe, profit factor, trade count, exposure and slippage sensitivity
-  (`0/5/10/25 bps`).
-- Use `python -m backtest.cli ...`; the run must produce a Markdown + JSON
-  report under `reports/backtest/`.
-- No parameter tuning after viewing OOS. If parameters change, discard that
-  OOS window and use a fresh holdout.
-- Output: backtest report, benchmark/slippage evidence and a decision record
-  under `docs/decisions/`.
+### 2A — Model calibration (IS only; loop permitted)
+
+- Start from the Gate 1 design and initial parameters. Tune only within
+  pre-registered search ranges/objective/constraints using IS/training bars.
+- Every trial records parameters, data slice, code/config version, metrics and
+  report path. Prefer stable parameter regions to a sharp best-score peak.
+- End with a documented frozen parameter set and design checkpoint; this
+  checkpoint freezes allocation reference/band, universe, selection/model rules,
+  costs and parameters. Do not write production config automatically.
+- If calibration has no credible robust candidate, stay at backtest/research or
+  retire; do not inspect OOS to guide tuning.
+
+### 2B — OOS validation (frozen; no loop)
+
+- Run the frozen design once on the pre-reserved untouched OOS split and/or
+  predeclared walk-forward folds, with realistic costs and slippage.
+- Report the allocation-matched policy benchmark and sleeve/same-asset benchmarks
+  where applicable; report drawdown, Sharpe/Sortino, profit factor, trade count,
+  turnover, exposure, slippage sensitivity (`0/5/10/25 bps`) and risk-limit
+  assessment/breaches.
+- The OOS report records daily VaR, rolling 21-trading-day drawdown, evaluation
+  window/since-inception drawdown, exposure limits and every breach. A breach
+  triggers a timestamped alert/event record and manual review; no automatic
+  rebalance or liquidation is inferred.
+- Use `python -m backtest.cli ...`; write Markdown + JSON under
+  `reports/backtest/`, with risk-event records linked from the registry.
+- No parameter/security/model/allocation tuning after viewing OOS. If the design
+  changes, mark that OOS contaminated, discard it for promotion, and reserve a
+  fresh holdout before another evaluation.
+
+**Output:** full calibration trial log + freeze decision, untouched OOS report,
+benchmark/slippage/risk evidence and a decision record under `docs/decisions/`.
 
 ### Backtest success thresholds (OOS)
 
@@ -87,10 +121,12 @@ be pre-registered before OOS results are viewed; do not loosen thresholds after
 seeing results.
 
 **Gate 2 — admit to paper:** all pre-registered backtest thresholds are met (or
-a documented, pre-approved exception exists), the OOS window was not tuned, the
-parameters are frozen, a report exists under `reports/backtest/`, and a decision
-record specifies the paper execution plan (symbols, dollar caps, journal and
-reconciliation).
+a documented, pre-approved exception exists), calibration is frozen, the OOS
+window was not tuned, allocation and risk limits were assessed with breaches
+recorded/reviewed, reports exist under `reports/backtest/`, and a decision record
+specifies the paper execution plan (symbols, dollar caps, journal, reconciliation
+and risk-alert handling). A breach does not disappear because aggregate returns
+pass; it requires documented manual disposition before promotion.
 
 ## Stage 3 — Forward Paper Trading
 
@@ -100,9 +136,15 @@ reconciliation and parity with the historical backtest on live dates.
 - Paper is the default. Use only `paper_trading/` execution paths and
   `AlpacaBroker`: limit orders only, dollar caps failing closed, idempotent
   client IDs, append-only journal and reconciliation.
-- Keep strategy rules and parameters frozen for the entire paper period. Do
-  not tweak parameters or rules while paper trading; a rule change restarts
-  the paper clock.
+- Keep the allocation mandate, selection rules, strategy rules and parameters
+  frozen for the entire paper period. A material change restarts the paper clock
+  and may require a new OOS holdout.
+- Monitor registered daily VaR, rolling drawdown and exposure limits. Each
+  threshold breach must be timestamped, recorded in the paper report/journal,
+  alert the owner (record delivery failure too), and remain pending manual review
+  until explicitly dispositioned. Do not automatically rebalance or liquidate.
+- Compare actual asset-class weights with the registration tolerance bands;
+  out-of-band weights create an allocation alert for manual rebalance decision.
 - Minimum observation period: **4–8 weeks** and **100+ trades** where the
   strategy's frequency supports it. For low-frequency daily strategies that
   cannot generate 100+ trades in 8 weeks, pre-register a minimum sample of
@@ -151,7 +193,8 @@ clean paper period.
 **Gate 3 — admit to live small-capital incubation:** paper duration/sample is
 complete, paper metrics meet thresholds, execution parity is > 90%, the journal
 is reconciled, there are zero unhandled crashes or safety breaches, and a
-decision record explicitly authorizes small-capital live incubation.
+decision record explicitly authorizes small-capital live incubation. Risk-limit
+breaches and alert delivery/manual dispositions must be included in the decision evidence.
 
 ## Stage 4 — Live Small-Capital Incubation
 
@@ -206,9 +249,9 @@ increase.
 
 | Stage | Minimum artifacts |
 |---|---|
-| 1 Research | `research/ideas/` note or strategy research note; scope from `core/universes/`; frozen candidate params |
-| 2 Backtest | `reports/backtest/` Markdown + JSON; benchmark/slippage sweep; `docs/decisions/` record |
-| 3 Paper | `reports/paper_trading/` Markdown + JSON; `logs/` journal + reconciliation; parity comparison; `docs/profiles/` run record |
+| 1 Research | Research note; registered allocation policy/band and approved risk budget; scope from `core/universes/`; selection/model/data-cost design; IS diagnostics and calibration protocol; reserved OOS window |
+| 2 Backtest | IS calibration trial log + freeze record; untouched OOS Markdown + JSON under `reports/backtest/`; benchmark/slippage/risk assessment and breach/alert records; `docs/decisions/` record |
+| 3 Paper | `reports/paper_trading/` Markdown + JSON; `logs/` journal + reconciliation; parity and risk-limit assessment/breach/alert records; `docs/profiles/` run record |
 | 4 Live | explicit live approval decision record; incubation log; live-vs-paper/backtest parity and scaling decision |
 
 ## Related

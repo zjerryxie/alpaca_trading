@@ -1,96 +1,219 @@
-# Pipeline Registry Policy
+# Pipeline Registry and Portfolio Mandate Policy
 
 Status: canonical
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-26
 Applies to: every strategy candidate in `research/`, `backtest/`, `paper_trading/` and `live`
-Source files: `governance/pipelines/registry.json`, `governance/pipeline_registry.py`
+Registry schema: version 2
 
-This document defines the **central pipeline repository** and the status model
-used to track each distinct strategy pipeline from research to live.
-
-`governance/validation-gates.md` remains the authority for the stage sequence,
-metrics and gate criteria. This document adds the registry record that says
-**which pipelines exist, where each one is, what stopped or moved it, what each
-stage measured, and what decision was made**.
+This document defines the central pipeline repository, its portfolio mandate,
+research design, risk budget and status model. Stage order and promotion metrics
+remain governed by [`validation-gates.md`](validation-gates.md).
 
 ## What is a pipeline?
 
-A **pipeline** is one registered strategy candidate moving through the strict
-stage sequence:
+A pipeline is a registered **portfolio mandate plus security-selection and
+strategy/model rules**, progressing through the strict sequence
+`research → backtest → paper → live`. Backtest is explicitly split into IS
+calibration followed by frozen OOS validation:
 
 ```text
-research → backtest → paper → live
+research → backtest (IS calibration → frozen OOS validation) → paper → live
 ```
 
-Register a pipeline once, with a stable unique `id`, and update that same
-record as it advances. Do not create a new pipeline for each run, symbol or
-parameter tweak. A materially different strategy design (for example a v2 rule
-set after a failed v1) should either be a new pipeline id or a clearly recorded
-reset on the existing pipeline with a fresh holdout and decision record.
+Register a distinct design once with a stable ID. A parameter tweak is a new
+calibration trial, not a new pipeline. A materially different mandate, universe,
+selection rule, model or allocation policy needs a documented reset/fresh holdout
+or a new pipeline ID.
 
-The central repository is:
+The central registry is `governance/pipelines/registry.json`. Allocation policy
+definitions live separately in `governance/allocations/policies.json`; a pipeline
+selects a policy and records its permitted deviation band at registration.
 
-```text
-governance/pipelines/registry.json
-```
+## Pipeline registration fields
 
-There is exactly one registry. Pipelines are not tracked in ad-hoc notes or
-profile files alone; those documents hold evidence and narrative, while the
-registry holds the canonical machine-readable status.
-
-## Pipeline record
-
-Each entry in `pipelines` has these required fields:
+Each registered pipeline must include:
 
 | Field | Meaning |
 |---|---|
-| `id` | Stable lowercase snake_case identifier, unique across the registry |
-| `name` | Human-readable pipeline name |
-| `summary` | One-sentence hypothesis / purpose |
-| `lifecycle_status` | Overall state: `active`, `on_hold`, `blocked`, `completed`, `retired` |
-| `current_stage` | Where the pipeline currently sits: `research`, `backtest`, `paper`, `live` |
-| `next_step` | Concrete next action, or why it is stopped / on hold |
-| `registered_at`, `updated_at` | ISO dates (`YYYY-MM-DD`) |
-| `scope` | Symbols/universe/benchmark scope; uses `core/universes/` names |
-| `source_paths` | Repo paths holding the pipeline's code/config/evidence |
-| `stages` | One record for each of `research`, `backtest`, `paper`, `live` |
+| `id`, `name`, `summary` | Stable ID, display name, concise hypothesis |
+| `lifecycle_status`, `current_stage`, `next_step` | Current workflow state and action |
+| `registered_at`, `updated_at` | ISO dates |
+| `scope` | Eligible data/universe/symbol scope and benchmarks; use `core/universes/` |
+| `asset_allocation_policy` | ID from `governance/allocations/policies.json`; allocation is governance policy, not a research tuning choice |
+| `allocation_tolerance_band_pct_points` | Per-asset-class absolute deviation from policy target, in percentage points, fixed at registration |
+| `allocation_tolerance_status` | `pending_approval` or `approved`; no gate can pass until the band is approved |
+| `risk_limits` | Approved capital budget and loss/exposure thresholds; no formal Gate 1/OOS/paper promotion until approved |
+| `research_design` | Selection, model and data/cost design (see below) |
+| `source_paths` | Existing repository code/config/evidence paths |
+| `stages` | Status, gate, performance, issues, risk events and reports for each stage |
 
-### `stages` record
+### Asset allocation policy and deviation alerts
 
-Each stage contains:
+`governance/allocations/policies.json` is the central catalog of policy targets
+and any strategy-permitted tactical ranges. The included `balanced_60_30_10`
+policy is an illustrative 60% equity / 30% fixed income / 10% cash allocation;
+it does not approve any pipeline to use that allocation. The existing single-ETF
+pipelines reference `single_equity_etf_tactical_cash` to reflect their actual
+long-only ETF/cash design, not an invented multi-asset portfolio.
+
+At registration, explicitly choose the policy and set the tolerance band per
+asset class (for example ±5 or ±10 **percentage points**, not a relative percent),
+then mark it approved only after owner review. Existing pipelines are backfilled
+with a provisional ±5pp band for discussion; it is marked `pending_approval` and
+cannot authorize a new gate/run until approved. Actual weights inside both the
+policy's declared tactical range and the registered tolerance are permitted. A weight outside its allowed range must
+create a timestamped allocation-drift event, record target/actual/deviation,
+include the alert delivery outcome, and notify the owner for **manual review**.
+The alert is not an automatic rebalance instruction. Rebalancing requires a
+separate human decision and must remain within the mandate; changing policy or
+bands requires governance approval and a new registration/reset record.
+
+A scheduled recurring portfolio rebalance review is **future scope, not
+implemented now**. Until an approved review process exists, out-of-band events
+require event-driven manual review; no automatic periodic rebalance is implied.
+
+### Risk capital and limits
+
+Every pipeline must register a risk budget before it can pass Gate 1 or begin
+formal OOS/paper evaluation. At minimum it records:
+
+- **Capital budget (USD):** maximum capital allocated to the pipeline. This is
+  not permission to exceed broker/order/position caps.
+- **Daily VaR limit:** one-trading-day historical VaR, initially specified at
+  95% confidence with a documented lookback (default 252 trading days), as a
+  maximum loss percentage of the approved capital budget. Record the VaR method,
+  confidence, horizon, lookback, threshold and observed value.
+- **Rolling drawdown limit:** maximum peak-to-trough loss over a rolling
+  21-trading-day window as a percentage of the approved capital budget. Also
+  report since-inception/max evaluation-window drawdown so a rolling window
+  cannot hide a prior loss.
+- **Exposure limits:** maximum gross exposure/leverage and maximum single-security
+  exposure (and issuer concentration where relevant). These are hard constraints,
+  not performance objectives.
+
+Risk thresholds are **owner-approved configuration**, not defaults that this
+repository silently invents. A registration may have `risk_limits.status:
+"pending_approval"` while design is being completed, but it cannot pass a new
+Gate 1 or start formal OOS/paper with missing limits. Historical pipeline gates
+recorded before schema v2 are retained as legacy decisions; they do not waive
+risk approval for any new run or promotion.
+
+Sortino ratio is a useful **downside-risk performance metric**, not a standalone
+loss limit: report it with Sharpe when return data supports it, but do not use it
+as a stop/alert threshold. Expected shortfall (CVaR) may be added later; it is
+not a mandatory initial field.
+
+When a registered risk threshold is reached or breached, stop treating the run
+as ordinary performance: create a risk event with the metric, threshold,
+observed value, timestamp, pipeline/phase, report path, alert channel and
+notification delivery status (`sent`, `failed`, or `pending_manual`). Record the
+manual review state and decision. The alert prompts human review; it does not
+automatically rebalance or liquidate. Every formal OOS result and paper period
+must explicitly record risk assessment and all breaches (an empty event list
+means no breaches only when assessment status is `assessed`).
+
+The registry/schema specifies this record. Automated risk monitoring and alert
+transport are not yet implied by documentation alone; until implemented and
+verified, the responsible operator must manually calculate/check limits, record
+the event and send the alert through the approved channel. A failed/unavailable
+notification must be recorded and escalated manually.
+
+## Research design
+
+Research inherits the registered allocation mandate. It must not choose asset
+class weights. Its job is to document reproducible **security selection** within
+the mandate, the strategy/model, and the data/cost assumptions.
+
+`research_design` records:
+
+- **Security selection:** eligible securities per sleeve, eligibility/ranking
+  rule, point-in-time/survivorship safeguards, liquidity and concentration
+  constraints, and review/replacement rule. Identify specific issuers/instruments
+  where applicable; “30% bonds” alone is not a bond selection policy.
+- **Strategy/model:** model type, precise signal/decision/rebalance rules, cash
+  behavior, position sizing, constraints and initial parameters.
+- **Data/cost model:** data source/feed/adjustments, available history and
+  entitlements, point-in-time handling, benchmark(s), commissions, spread,
+  slippage and other relevant costs.
+- **Diagnostics chosen and rationale:** use methods appropriate to the design;
+  correlation, regressions, factor attribution, liquidity/credit analysis,
+  regime checks or other diagnostics are tools, not a one-size-fits-all checklist.
+
+For cross-sectional equity selection, correlation/cluster analysis and
+factor-exposure/regression checks may be useful. Name models correctly (Fama–
+French 3/5 factor; Carhart 4-factor adds momentum); do not add them mechanically
+when there is no cross-sectional hypothesis. For bonds, analyze credit quality,
+spread, duration, issuer concentration, liquidity and rate sensitivity rather
+than applying equity factor models. For a single-ETF timing rule, explain why a
+simple instrument/liquidity/exposure review is sufficient. Any selected
+features, lookbacks, ranking thresholds or factor weights are model choices and
+must avoid look-ahead/survivorship bias.
+
+Research diagnostics are exploratory and use IS data only. Reserve the OOS
+holdout before analysis; do not choose securities, factors, windows or rules by
+looking at that holdout. Gate 1 freezes the allocation reference/band, universe,
+selection rule, model form, initial parameters, cost/data assumptions and
+calibration protocol. Changes after OOS inspection require a fresh untouched
+holdout.
+
+## Backtest sub-stages
+
+The registry's `backtest.sub_stages` has exactly two records:
+
+1. **`calibration` — IS only.** Iterate model parameters using in-sample/training
+   data only. Log every trial, parameter set, objective/constraints, data range,
+   code/config version, metrics and report. The chosen candidate should be a
+   robust region/plateau, not just a single best score. End with a frozen
+   parameter set and explicit freeze record.
+2. **`oos_validation` — untouched OOS, frozen.** Run the frozen design once on
+   the reserved OOS window and/or predeclared walk-forward folds. No tuning or
+   model selection loop is allowed here. Report benchmark, realistic costs,
+   slippage sweep, drawdown, Sharpe/Sortino, profit factor, exposure, turnover,
+   sample size and risk-limit assessments/events.
+
+Allowed loop:
+
+```text
+IS calibration → IS backtest → review pre-registered objective → tune → repeat
+                              ↓ freeze parameters/design
+untouched OOS validation → measure once; no tuning loop
+```
+
+The calibration objective and constraints must be declared before searching;
+“optimal” does not mean highest backtest return. If OOS results cause a rule or
+parameter change, that OOS is contaminated: record it, discard it for promotion,
+recalibrate on IS, and reserve a fresh holdout. Gate 2 only evaluates the frozen
+OOS sub-stage. Walk-forward tuning is allowed only as nested train-before-test
+folds specified before the run; each fold's evaluation segment remains unseen by
+its own calibration.
+
+## Stage records and risk-event schema
+
+Every pipeline contains one record per top-level stage (`research`, `backtest`,
+`paper`, `live`) with `status`, `updated_at`, `gate`, `performance`, `issues`,
+`risk_events` and `notes`. Each risk event records at least:
 
 ```json
 {
-  "status": "active",
-  "updated_at": "2026-12-25",
-  "gate": {
-    "status": "pending",
-    "outcome": null,
-    "decided_at": null,
-    "decision_id": null,
-    "decision_path": null,
-    "summary": "Gate not yet evaluated."
-  },
-  "performance": {
-    "metrics": {},
-    "report_paths": [],
-    "notes": ""
-  },
-  "issues": [],
-  "notes": ""
+  "event_id": "unique-id",
+  "occurred_at": "ISO timestamp",
+  "metric": "daily_var_pct_capital",
+  "threshold": 2.0,
+  "observed": 2.4,
+  "alert_message": "Daily VaR threshold exceeded.",
+  "alert_status": "sent",
+  "alert_channel": "approved channel or manual escalation",
+  "review_status": "pending"
 }
 ```
 
-- **`performance`** records the actual measured numbers for that stage (Sharpe,
-  max drawdown, profit factor, execution parity, uptime, slippage sweep,
-  duration/sample, etc.) and links to reports. Use `null` for a metric that was
-  not measured; never invent a number. Runtime reports may live under the
-  gitignored `reports/` tree, while tracked decision/profile docs may also be
-  listed. Include a short `notes` explanation when evidence is exploratory.
-- **`issues`** is a list of open or resolved problems at that stage. Each item
-  requires `id`, `severity`, `status`, `summary`, `opened_at` and
-  `resolved_at` (`null` unless `closed`).
-- **`gate`** records the stage go/no-go result and its decision trail.
+Backtest calibration and OOS sub-stage records separately identify `data_split`,
+`parameters_frozen`, `status`, trial/report paths, metrics, `risk_events` and
+`risk_assessment_status`. For a completed formal OOS evaluation, risk status must
+be `assessed`; `not_assessed_legacy` is only for explicitly labeled historical
+runs predating this policy. Paper reports likewise must calculate and record
+risk status/events. An empty `risk_events` array without a completed assessment
+is not proof of no breach.
 
 ## Status vocabulary
 
@@ -98,67 +221,37 @@ Each stage contains:
 
 | Value | Meaning |
 |---|---|
-| `active` | Pipeline is being worked or is advancing through its current stage |
-| `on_hold` | Intentionally paused (waiting for time, data, review, or design work); no active advancement |
-| `blocked` | A gate failed or a high/critical open issue prevents advancement; remediation or retirement is required |
-| `completed` | Live incubation and final gate passed; scaling decision accepted (terminal success at `live`) |
-| `retired` | Withdrawn, failed, or de-scoped; kept for history and not advanced |
+| `active` | Work is advancing at current stage |
+| `on_hold` | Intentionally paused |
+| `blocked` | Gate failed or high/critical issue blocks advancement |
+| `completed` | Live incubation and final gate passed |
+| `retired` | Withdrawn or de-scoped; retained for history |
 
-### Stage `status`
+### Stage / sub-stage status
 
-| Value | Meaning |
-|---|---|
-| `not_started` | Stage has not begun (only valid after `current_stage`) |
-| `active` | Work is underway at this stage |
-| `on_hold` | Paused at this stage |
-| `gate_passed` | Gate passed; stage evidence exists and the pipeline may advance |
-| `failed` | Gate failed or evidence is insufficient; pipeline cannot advance |
-| `completed` | Stage fully closed (used for completed live incubation) |
+Top-level stage values: `not_started`, `active`, `on_hold`, `gate_passed`,
+`failed`, `completed`. Backtest sub-stage values: `not_started`, `active`,
+`on_hold`, `failed`, `completed`. OOS cannot begin before calibration is
+completed and parameters are frozen.
 
-### Gate `status` and `outcome`
+### Gate status
 
-| `gate.status` | `gate.outcome` | Meaning |
-|---|---|---|
-| `not_evaluated` | `null` | No gate decision yet |
-| `pending` | `null` or `hold` | Under review or waiting on more evidence |
-| `passed` | `go` | Gate criteria met and explicit decision record exists |
-| `failed` | `no_go` | Gate criteria not met; stay/return or retire |
+`not_evaluated` means no decision; `pending` means under review/hold; `passed`
+requires outcome `go` and a decision document; `failed` requires outcome
+`no_go` and a summary. A passed gate is not inferred from performance fields.
 
-A `passed` gate must name a real decision document under `docs/decisions/`
-(`decision_id`, `decision_path`, `decided_at`, and `summary`). A failed gate
-must include a summary explaining the failed criteria; its decision record is
-added when the no-go/hold outcome is formally recorded.
+## Registration, updates and validation
 
-When a pipeline advances, mark the passed stage `gate_passed` (or `completed`
-once fully closed), move `current_stage` to the next stage, and keep every later
-stage `not_started` with a `not_evaluated` gate. Never mark a later stage active
-while an earlier gate is failed, missing or pending.
-
-### Issue severity and status
-
-- **Severity:** `low`, `medium`, `high`, `critical`.
-- **Status:** `open`, `mitigated`, `closed`.
-- A `closed` issue requires `resolved_at`. High/critical open issues at the
-  current stage normally make the pipeline `blocked` or `on_hold`.
-
-## Registration and update procedure
-
-1. **Register** a new strategy candidate by adding one entry to
-   `governance/pipelines/registry.json` at `current_stage: "research"` with
-   `lifecycle_status: "active"`, all later stages `not_started`, source paths,
-   scope and the hypothesis summary.
-2. **Record work** by updating the current stage's `status`, `performance`,
-   `issues`, `notes`, and `updated_at`. Keep the registry and the linked
-   profile/run/decision docs consistent in the same change.
-3. **Record gate decisions** in `docs/decisions/` first, then set the stage
-   `gate` and update `lifecycle_status`, `current_stage` and `next_step`.
-   A gate can never pass without the evidence in
-   `governance/validation-gates.md` and an explicit decision record.
-4. **Stop / pause / retire** explicitly:
-   - `on_hold` — intentional pause, state why in `next_step` and the stage.
-   - `blocked` — failed gate or high/critical open issue; state the remediation.
-   - `retired` — no further promotion; keep the record for history.
-5. **Validate** before committing:
+1. Add one pipeline at `current_stage: "research"`; choose allocation policy and
+   tolerance band, record risk limits (pending approval is allowed while
+   designing, not when passing Gate 1), fill `research_design`, set source paths,
+   and initialize later stages/sub-stages as `not_started`.
+2. Update the current stage, sub-stage, metrics, reports, issues and risk events
+   as work occurs. Keep JSON and linked evidence/decision docs synchronized.
+3. Record freeze and gate decisions in `docs/decisions/` before changing the
+   registry state. A Gate 2 pass needs both frozen calibration and untouched OOS
+   evidence; a risk breach must remain visible and be manually dispositioned.
+4. Check the registry:
 
 ```bash
 python -m governance.pipeline_registry validate
@@ -166,68 +259,16 @@ python -m governance.pipeline_registry list
 python -m governance.pipeline_registry show <pipeline-id>
 ```
 
-## Enforcement rules
-
-`governance/pipeline_registry.py` rejects a registry that:
-
-- has duplicate or malformed pipeline ids;
-- omits any stage or uses an unknown status/severity/outcome;
-- has a non-`not_started` stage after `current_stage`;
-- has a stage before `current_stage` whose gate is not `passed`;
-- marks a gate `passed` without `outcome: go`, a date, and an existing
-  decision document path;
-- marks a stage `gate_passed`/`completed` without a passed gate, or `failed`
-  without a failed gate;
-- marks `lifecycle_status: completed` before `live` has a passed gate;
-- marks `lifecycle_status: blocked` without a failed current gate or an open
-  high/critical issue;
-- closes an issue without a `resolved_at` date;
-- points `source_paths` at paths that do not exist.
-
-The registry never weakens `AGENTS.md` safety rules or
-`governance/validation-gates.md` thresholds. A pipeline can be `active` in
-research without being evidence; registration is not approval to trade.
-
-## Example
-
-```json
-{
-  "id": "example_pipeline",
-  "name": "Example SMA candidate",
-  "summary": "Hold an ETF when its fast SMA is above its slow SMA.",
-  "lifecycle_status": "active",
-  "current_stage": "research",
-  "next_step": "Run IS-only diagnostic and document the thesis.",
-  "registered_at": "2026-12-25",
-  "updated_at": "2026-12-25",
-  "scope": {"symbols": ["XLK"], "benchmark": "SPY"},
-  "source_paths": ["research/strategies/example_pipeline"],
-  "stages": {
-    "research": {
-      "status": "active",
-      "updated_at": "2026-12-25",
-      "gate": {
-        "status": "not_evaluated",
-        "outcome": null,
-        "decided_at": null,
-        "decision_id": null,
-        "decision_path": null,
-        "summary": "Gate 1 not evaluated."
-      },
-      "performance": {"metrics": {}, "report_paths": [], "notes": ""},
-      "issues": [],
-      "notes": "Idea staged."
-    },
-    "backtest": {"status": "not_started", "...": "..."},
-    "paper": {"status": "not_started", "...": "..."},
-    "live": {"status": "not_started", "...": "..."}
-  }
-}
-```
+Validation rejects malformed statuses, unknown allocation-policy references,
+invalid weights/bands, incomplete approved risk thresholds, OOS without frozen
+calibration, missing risk-event delivery/review fields, stage skipping, invalid
+gates and nonexistent source/decision paths. Registration is bookkeeping, not
+approval to trade; it never overrides `AGENTS.md` safety rules or stage gates.
 
 ## Related
 
 - [Governance overview](README.md)
-- [Validation gates and metrics](validation-gates.md)
+- [Validation gates](validation-gates.md)
+- [Allocation policy catalog](allocations/policies.json)
 - [Central pipeline registry](pipelines/registry.json)
 - [AGENTS.md](../AGENTS.md)

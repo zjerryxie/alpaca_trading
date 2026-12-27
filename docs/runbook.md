@@ -162,25 +162,29 @@ later stage until the earlier gate in
 [Validation gates](../governance/validation-gates.md) passes.
 
 1. Run `python -m pytest`.
-2. Define/stage ideas in `research/` only. Gate 1: documented thesis, data/cost
-   model, IS diagnostic and frozen candidate parameters.
-3. Freeze the parameter set in `core/` config/code and record a decision.
-4. Run `backtest.cli` validate/evidence with a fresh OOS window; read the report.
-   Gate 2: OOS Sharpe > 1.5 (min 1.0), max drawdown < 15–20%, profit factor > 1.5,
-   beat SPY and buy-and-hold, slippage/walk-forward robustness, report written.
-5. Inspect OOS and slippage sensitivity; do not tune on OOS.
-6. Run `paper_trading.cli` with small dollar size; read the report.
-7. Reconcile the journal.
-8. Compare fills if another paper venue record exists, and run the backtest over
-   the exact paper dates for parity.
-9. Record the paper result before discussing evidence. Gate 3: 4–8 weeks and
-   100+ trades where frequency supports it (or a pre-registered decision-cycle
-   sample for low-frequency strategies), Sharpe within 20–30% of backtest, MDD
-   within backtest MDD, profit factor > 1.3, >90% execution parity, 99.9%+
-   uptime/zero unhandled crashes, zero cap/market-order breaches.
-10. Live requires an explicit decision record plus both `ALPACA_PAPER=false` and
-    `ALPACA_ALLOW_LIVE=I_UNDERSTAND_LIVE_TRADING`; start with small-capital
-    incubation (4+ weeks) and Gate 4 before scaling or reverting.
+2. Register the pipeline's allocation policy/tolerance and get its risk budget
+   approved. Define security selection, model, data/cost assumptions and IS-only
+   diagnostics in `research/`; reserve OOS before viewing it. Gate 1 admits a
+   documented design and calibration protocol, not final optimized parameters.
+3. In backtest Stage 2A, calibrate parameters on IS only; log trials, freeze the
+   full design and record a decision/freeze checkpoint.
+4. Run Stage 2B OOS validation with frozen rules and fresh untouched data. Record
+   allocation-matched benchmark, performance, slippage, VaR/rolling drawdown and
+   exposure assessments, plus every breach and alert/manual-review outcome. Gate
+   2 thresholds remain Sharpe > 1.5 (min 1.0), MDD < 15–20%, profit factor > 1.5,
+   benchmark and robustness criteria; no OOS tuning.
+5. If the design changes after OOS inspection, mark that window contaminated and
+   reserve a fresh holdout before evaluation.
+6. Run `paper_trading.cli` only after Gate 2, using the frozen design; monitor and
+   record risk-limit and allocation-band alerts for manual review.
+7. Reconcile the journal and compare paper/backtest over exact dates. Gate 3
+   requires 4–8 weeks and 100+ trades where appropriate (or pre-registered
+   decision-cycle sample), Sharpe within 20–30% of backtest, MDD within envelope,
+   profit factor > 1.3, >90% parity, 99.9%+ uptime, zero cap/market-order
+   breaches, and documented risk-event dispositions.
+8. Live requires explicit approval plus `ALPACA_PAPER=false` and
+   `ALPACA_ALLOW_LIVE=I_UNDERSTAND_LIVE_TRADING`; start with small-capital
+   incubation (4+ weeks) and Gate 4 before scaling or reverting.
 
 ## Shared universe scope
 

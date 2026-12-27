@@ -66,11 +66,11 @@ as the final source of truth; update the matching doc when behavior changes.
 ## Evidence standard
 
 A backtest is exploratory until it has:
-1. a frozen parameter set,
-2. an out-of-sample window,
-3. realistic costs/slippage,
-4. a benchmark,
-5. a paper record.
+1. a registered allocation policy/tolerance and approved pipeline risk budget,
+2. a reproducible security-selection/model design and IS-only calibration freeze,
+3. an untouched out-of-sample window,
+4. realistic costs/slippage, an allocation-matched benchmark and recorded risk assessment,
+5. a paper record with risk-limit monitoring and breach/alert review.
 
 Do not tune SMA windows on the same data used to report the result.
 
@@ -79,11 +79,11 @@ Do not tune SMA windows on the same data used to report the result.
 Run the stages in order; do not skip the freeze boundary:
 
 1. **Research staging / IS only** — `python -m backtest.cli --mode strategy1-research --symbol XLK --use-cache`.
-   Diagnostic parameter search on in-sample bars only. Never writes config. Not evidence. Pass Gate 1 (thesis, data/cost model, frozen candidate params) before backtesting.
-2. **Freeze** — copy chosen params into `core/strategy_1_config.py` (or explicit args) and record a decision doc. Do this only on IS evidence.
+   Exploratory diagnostic only; it never writes config and is not Gate 2 evidence. Register allocation policy/tolerance and get pipeline risk limits approved. Document selection/model, data/cost assumptions, initial parameters, calibration protocol and untouched OOS window before Gate 1.
+2. **Calibration (IS only)** — run/log the formal parameter trials on training/IS data only; compare the pre-registered objective/constraints and freeze the full design in a decision record. Copy chosen params into `core/strategy_1_config.py` (or explicit args) deliberately.
 3. **Validate (OOS, frozen)** — `python -m backtest.cli --mode strategy1-validate --symbol XLK --folds 5 --use-cache`.
-   Also run `--mode strategy1-evidence` for single-split + slippage sweep. Gate 2 checks OOS Sharpe, drawdown, profit factor, benchmark and slippage robustness.
+   Also run `--mode strategy1-evidence` for single-split + slippage sweep. Gate 2 checks OOS performance, benchmark/slippage robustness and recorded VaR, rolling drawdown, exposure-limit assessments/breaches. No tuning loop on OOS.
 4. **Paper (execution, frozen)** — `python -m paper_trading.cli --strategy strategy_1 --symbol XLK --dollars 1000`.
-   Paper only, limit orders only, capped, idempotent, journaled. Reconcile after submission and read the generated report. Gate 3 requires the paper duration/sample, metrics, >90% parity vs the same-date backtest, reconciliation and zero safety breaches before any live request.
+   Paper only, limit orders only, capped, idempotent, journaled. Reconcile after submission and read the report. Record risk-limit breaches and alert delivery/manual review. Gate 3 requires duration/sample, metrics, >90% parity, reconciled journal and zero unresolved safety/risk breaches before any live request.
 
 If parameters change after seeing OOS, the OOS is contaminated: discard it and use a new holdout. Use the `sma-workflow` skill for the detailed checklist.
