@@ -1,7 +1,7 @@
 # Glossary
 
 Status: canonical  
-Last reviewed: 2026-12-20
+Last reviewed: 2026-12-26
 
 ## Account and safety
 
@@ -97,6 +97,62 @@ decision time.
 **Profit factor** — Gross wins divided by gross losses in the MTF engine.
 
 **Frozen parameters** — Fixed parameter set chosen before OOS evaluation.
+
+## Governance, allocation and risk
+
+**Allocation policy** — Central record in `governance/allocations/policies.json`
+defining strategic target weights and optional tactical ranges. A pipeline
+selects one policy at registration; policy weights are not a research tuning
+choice.
+
+**Registration defaults** — Registry-level values used only when a pipeline
+omits the field: `balanced_70_10_20` (70% stock/equity, 10% bond/fixed income,
+20% cash), a ±5pp allocation tolerance band and the `ETF_universe` investment
+universe. Explicit pipeline values override them; the default band keeps
+`pending_approval` status and grants no gate approval.
+
+**Default investment universe** — `ETF_universe` from `core/universes/`. Used by
+paper/backtest CLI scope when neither `--universe` nor explicit `--symbols` is
+given, and by pipeline registration when `scope.universe` is omitted.
+
+**Tactical range** — Asset-class weight range declared by the allocation policy
+for signal-driven strategies (for example, a single-ETF model that may move to
+cash). A weight inside the declared range is a model target, not allocation
+drift.
+
+**Tolerance band** — Per-asset-class absolute allowance registered at pipeline
+registration, in percentage points (5 = ±5pp, not ±5% relative). Together with
+any declared tactical range it defines the allowed weight; an out-of-band weight
+creates an allocation-drift event for manual review.
+
+**Allocation-drift event** — Timestamped `allocation_events` record with target,
+actual weight, deviation, allowed band, alert message, alert delivery outcome and
+manual-review state. It does not trigger an automatic rebalance.
+
+**Risk budget / risk limits** — Owner-approved per-pipeline configuration:
+capital budget, daily VaR limit, rolling drawdown limit and exposure limits.
+Missing approval blocks new gates and formal OOS/paper evaluation.
+
+**Daily VaR limit** — Maximum one-trading-day loss at a documented confidence
+(default 95%, historical, 252-trading-day lookback), expressed as a percentage
+of the approved capital budget.
+
+**Rolling drawdown limit** — Maximum peak-to-trough loss over a rolling
+21-trading-day window, expressed as a percentage of the approved capital budget;
+since-inception/max evaluation drawdown is also reported.
+
+**Risk event** — Timestamped record of a reached/breached risk threshold with
+metric, threshold, observed value, alert delivery status and manual-review
+state. Required in formal OOS and paper records; an empty list is not proof of
+no breach without an `assessed` status.
+
+**Sortino ratio** — Downside-risk performance metric (excess return divided by
+downside deviation). Reported with Sharpe when data supports it; in registry
+schema v2 it is not a loss limit or automatic stop/alert threshold.
+
+**Scheduled rebalance review** — A recurring calendar review of portfolio
+weights. Future scope, not implemented; current out-of-band events are reviewed
+manually as they occur.
 
 ## Data
 

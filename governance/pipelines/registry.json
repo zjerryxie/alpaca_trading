@@ -7,6 +7,12 @@
     "paper",
     "live"
   ],
+  "defaults": {
+    "asset_allocation_policy": "balanced_70_10_20",
+    "allocation_tolerance_band_pct_points": 5,
+    "allocation_tolerance_status": "pending_approval",
+    "investment_universe": "ETF_universe"
+  },
   "pipelines": [
     {
       "id": "strategy_1",

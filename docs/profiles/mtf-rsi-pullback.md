@@ -1,7 +1,7 @@
 # MTF RSI Pullback Profile
 
 Status: experimental; untracked in git at scaffold time  
-Last reviewed: 2026-12-20  
+Last reviewed: 2026-12-26  
 Source files: `research/strategies/mtf_rsi_pullback/`
 
 ## Summary
@@ -24,8 +24,9 @@ From `research/strategies/mtf_rsi_pullback/config.py`:
 
 | Setting | Default |
 |---|---:|
-| Universe | 50 liquid US ETFs/large caps |
-| Starter universe | 9 symbols |
+| Universe | `ETF_universe` (shared 32-ETF default) |
+| Legacy research universe | 50 liquid US ETFs/large caps via `--universe legacy` |
+| Starter universe | 9 symbols via `--universe starter` |
 | Feed | `sip` |
 | Adjustment | `all` |
 | Daily lookback | 365 days |

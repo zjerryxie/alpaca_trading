@@ -46,7 +46,9 @@ pretending it is evidence.
 - Inherit asset-class targets from the registered governance allocation policy;
   research does not choose or tune policy weights. At registration, record the
   allowed percentage-point tolerance band and pipeline risk limits (capital
-  budget, daily VaR, rolling drawdown and exposure constraints).
+  budget, daily VaR, rolling drawdown and exposure constraints). Unless
+  explicitly overridden, the registry defaults are a 70% equity / 10% fixed
+  income / 20% cash allocation, a ±5pp band and the `ETF_universe` scope.
 - Define the hypothesis, data source, cost/slippage assumptions, benchmark and
   strategy-specific success thresholds before evaluation.
 - Document reproducible security-selection rules per sleeve and the diagnostics
@@ -143,8 +145,9 @@ reconciliation and parity with the historical backtest on live dates.
   threshold breach must be timestamped, recorded in the paper report/journal,
   alert the owner (record delivery failure too), and remain pending manual review
   until explicitly dispositioned. Do not automatically rebalance or liquidate.
-- Compare actual asset-class weights with the registration tolerance bands;
-  out-of-band weights create an allocation alert for manual rebalance decision.
+- Compare actual asset-class weights with the registered tolerance bands and any
+  declared policy tactical ranges; a weight outside both creates an allocation
+  alert for a manual rebalance decision.
 - Minimum observation period: **4–8 weeks** and **100+ trades** where the
   strategy's frequency supports it. For low-frequency daily strategies that
   cannot generate 100+ trades in 8 weeks, pre-register a minimum sample of
@@ -233,8 +236,18 @@ increase.
 
 - **Sharpe Ratio:** annualized risk-adjusted return; record the return series
   and annualization basis.
+- **Sortino Ratio:** annualized excess return divided by downside deviation;
+  report it with Sharpe where return data supports it. It is a performance
+  diagnostic, not a loss limit or automatic alert threshold in schema v2.
 - **Max Drawdown (MDD):** largest peak-to-trough equity decline; report peak
   date, trough date and recovery status.
+- **Daily VaR:** one-trading-day historical VaR at the registered confidence
+  (default 95%) and lookback (default 252 trading days), measured against the
+  approved capital budget; a reached limit creates a risk event for manual
+  review.
+- **Rolling drawdown:** peak-to-trough loss over the registered rolling
+  21-trading-day window (reported with since-inception/evaluation-window maximum
+  drawdown); a reached limit creates a risk event for manual review.
 - **Profit Factor:** gross profits ÷ gross losses over the evaluation window.
 - **Execution Parity:** percentage of signals/decisions matching between paper
   (or live) and the parallel historical backtest over the exact same dates.

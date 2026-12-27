@@ -2,6 +2,16 @@
   "schema_version": 1,
   "updated_at": "2026-12-26",
   "policies": {
+    "balanced_70_10_20": {
+      "name": "Default balanced 70/10/20",
+      "target_weights_pct": {
+        "equity": 70,
+        "fixed_income": 10,
+        "cash": 20
+      },
+      "tactical_ranges_pct": {},
+      "notes": "Default strategic allocation when a pipeline does not select a policy: 70% stock/equity, 10% bonds/fixed income, 20% cash. Pipelines may override the policy explicitly; tolerance is set by the pipeline/default band in percentage points."
+    },
     "balanced_60_30_10": {
       "name": "Balanced 60/30/10",
       "target_weights_pct": {
@@ -10,7 +20,7 @@
         "cash": 10
       },
       "tactical_ranges_pct": {},
-      "notes": "Illustrative policy allocation. A pipeline may reference it only with an explicitly approved tolerance band and security-selection mandate."
+      "notes": "Illustrative strategic policy allocation. A pipeline may reference it only with an explicitly approved tolerance band and security-selection mandate. The registered band is measured in percentage points around each target weight; an asset class inside a declared tactical range is also permitted."
     },
     "single_equity_etf_tactical_cash": {
       "name": "Single equity ETF with strategy-controlled cash",
@@ -24,7 +34,7 @@
         "fixed_income": {"min": 0, "max": 0},
         "cash": {"min": 0, "max": 100}
       },
-      "notes": "For long-only single-ETF models that may move to cash by signal. Cash/equity shifts inside these declared tactical ranges are model targets, not allocation-drift breaches; out-of-range actual weights still alert."
+      "notes": "For long-only single-ETF models that may move to cash by signal. The declared tactical ranges are part of the mandate: cash/equity shifts inside them are model targets, not allocation-drift breaches. The registered tolerance band is an additional allowance around target weights. A weight outside both the declared tactical range and the target band creates an allocation alert for manual review."
     }
   },
   "scheduled_rebalance_review": {

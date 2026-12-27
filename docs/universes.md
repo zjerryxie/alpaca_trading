@@ -1,18 +1,21 @@
 # Shared Investment Universes
 
 Status: canonical  
-Last reviewed: 2026-12-25  
+Last reviewed: 2026-12-26  
 Source files: `core/universes/__init__.py`, `core/universes/ETF_universe.json`, `paper_trading/cli.py`, `backtest/cli.py`, `research/strategies/mtf_rsi_pullback/cli.py`
 
 ## Summary
 
 `core/universes/` is the single source of truth for the symbol scope of all
 three blocks. The paper-trading process, the backtest process and research
-prototypes read the same JSON files through `core.universes`; there are no
-block-local or duplicated universe lists.
+prototypes read the same JSON files through `core.universes`; operational scope
+has no block-local copies. A research prototype may retain a clearly labelled
+legacy research scope as an explicit override.
 
-`ETF_universe.json` is the default shared universe (32 US ETFs). It can list a
-`name`, `description`, `count`, `symbols` and optional `constituents` metadata.
+`ETF_universe.json` is the default shared universe (32 US ETFs). It is the
+default investment universe for paper/backtest symbol scope and for pipeline
+registration when `scope.universe` is omitted. A universe can list a `name`,
+`description`, `count`, `symbols` and optional `constituents` metadata.
 
 ## Loader behavior
 
@@ -22,7 +25,8 @@ block-local or duplicated universe lists.
 - `load_universe(name="ETF_universe")` — return a validated `Universe`.
 - `load_universe_symbols(name="ETF_universe")` — return the ordered symbol tuple.
 - `resolve_symbols(universe=..., symbols=..., default=...)` — resolve a CLI
-  scope from either a universe name or explicit symbols.
+  scope from either a universe name or explicit symbols. With none of the three
+  supplied, it uses `ETF_universe`.
 - `ensure_symbol_in_universe(symbol, name)` — validate a single-symbol workflow.
 
 Validation fails closed on path traversal/invalid universe names, missing files,
@@ -40,9 +44,12 @@ python -m paper_trading.cli --strategy strategy_1 --universe ETF_universe --symb
 ```
 
 - Multi-symbol modes load their scope from `--universe` or explicit `--symbols`
-  (using both is rejected).
-- `strategy_1` validates `--symbol` against `--universe` when supplied.
-- Reports record the universe name when `--universe` is used.
+  (using both is rejected). If neither is supplied, the default `ETF_universe`
+  is used.
+- `strategy_1` validates `--symbol` against `--universe` or the default
+  `ETF_universe`; selecting a different shared universe is the override.
+- Reports record the effective universe when a universe (explicit or default) is
+  used. Explicit `--symbols` is an override and is not relabelled as a universe.
 - A full-universe paper run expands the order scope; review dollar caps and
   intended exposure before using it.
 
@@ -54,10 +61,11 @@ python -m backtest.cli --mode strategy1-validate --universe ETF_universe --symbo
 ```
 
 - `sma`, `evidence` and `portfolio` modes resolve symbols from the shared
-  universe or explicit `--symbols`.
-- `strategy1` modes validate the single `--symbol` against the shared universe
-  when `--universe` is supplied.
-- Reports record the universe name when `--universe` is used.
+  universe or explicit `--symbols`; no scope uses the default `ETF_universe`.
+- `strategy1` modes validate the single `--symbol` against `--universe` or the
+  default `ETF_universe`.
+- Reports record the effective universe when a universe (explicit or default) is
+  used.
 
 ### Research (Block 3, staging)
 
@@ -67,11 +75,15 @@ python -m research.strategies.adaptive_trading.cli --universe ETF_universe --sym
 python -m research.strategies.hybrid_sma_rsi.cli --universe ETF_universe --symbol XLK
 ```
 
-- The MTF prototype can use the shared universe directly as its scan scope.
-- Single-symbol research CLIs validate their symbol against `--universe` when
-  supplied.
+- The MTF prototype defaults to the shared `ETF_universe`; its legacy 50-symbol
+  research scope is available explicitly via `--universe legacy` and its starter
+  scope via `--universe starter`. Explicit `--symbols` overrides either.
+- Single-symbol research CLIs validate their symbol against `--universe` or the
+  default `ETF_universe`.
 - Research may propose new universe files or changes, but promoted universe
   definitions belong in `core/universes/` so all blocks share the same scope.
+- Pipeline registration defaults the missing `scope.universe` to `ETF_universe`;
+  see [Pipeline registry policy](../governance/pipelines.md).
 
 ## Adding or changing a universe
 

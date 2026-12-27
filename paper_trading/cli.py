@@ -17,18 +17,12 @@ from core.strategy_1_config import (
     SLOW_WINDOW_3_MONTHS,
     Strategy1Config,
 )
-from core.universes import ensure_symbol_in_universe, resolve_symbols
+from core.universes import DEFAULT_UNIVERSE, ensure_symbol_in_universe, resolve_symbols
 from paper_trading.runner import run_sma_paper, run_strategy1_paper
-
-DEFAULT_SYMBOLS = ("AAPL", "MSFT", "SPY")
 
 
 def _strategy1_config(args: argparse.Namespace) -> Strategy1Config:
-    symbol = (
-        ensure_symbol_in_universe(args.symbol, args.universe)
-        if args.universe
-        else args.symbol
-    )
+    symbol = ensure_symbol_in_universe(args.symbol, args.universe or DEFAULT_UNIVERSE)
     cfg = Strategy1Config(
         symbol=symbol,
         benchmark_symbol=args.benchmark,
@@ -60,7 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--universe",
         default=None,
-        help="Use a shared universe from core/universes (e.g. ETF_universe) as the symbol scope",
+        help=f"Shared universe symbol scope (default: {DEFAULT_UNIVERSE})",
     )
     parser.add_argument("--benchmark", default=settings.benchmark_symbol)
     parser.add_argument("--fast", type=int, default=None)
@@ -99,7 +93,6 @@ def main(argv: list[str] | None = None) -> None:
                 resolve_symbols(
                     universe=args.universe,
                     symbols=args.symbols,
-                    default=DEFAULT_SYMBOLS,
                 )
             )
             fast = args.fast if args.fast is not None else 20
@@ -114,6 +107,8 @@ def main(argv: list[str] | None = None) -> None:
             report_name = "sma"
         if args.universe:
             output.payload["universe"] = args.universe
+        elif not args.symbols:
+            output.payload["universe"] = DEFAULT_UNIVERSE
     except (ValueError, RuntimeError) as exc:
         print(f"Error: {exc}")
         raise SystemExit(1) from exc

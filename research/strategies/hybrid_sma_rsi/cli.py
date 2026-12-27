@@ -11,7 +11,7 @@ import argparse
 
 from research.strategies.hybrid_sma_rsi.backtest import format_evidence, format_report, load_window_data, run_backtest, run_evidence
 from research.strategies.hybrid_sma_rsi.config import HybridSMARSIConfig
-from core.universes import ensure_symbol_in_universe
+from core.universes import DEFAULT_UNIVERSE, ensure_symbol_in_universe
 
 
 def build_config(args: argparse.Namespace) -> HybridSMARSIConfig:
@@ -37,7 +37,11 @@ def main() -> None:
     p = argparse.ArgumentParser(description="Hybrid SMA+RSI backtest (research only)")
     p.add_argument("--mode", choices=["backtest", "evidence", "check-data"], default="backtest")
     p.add_argument("--symbol", default="XLK")
-    p.add_argument("--universe", default=None, help="Validate --symbol against shared universe (e.g. ETF_universe)")
+    p.add_argument(
+        "--universe",
+        default=None,
+        help=f"Validate --symbol against shared universe (default: {DEFAULT_UNIVERSE})",
+    )
     p.add_argument("--benchmark", default="SPY")
     p.add_argument("--fast", type=int, default=10)
     p.add_argument("--slow", type=int, default=63)
@@ -52,11 +56,12 @@ def main() -> None:
     p.add_argument("--use-cache", action="store_true")
     args = p.parse_args()
 
-    if args.universe:
-        try:
-            args.symbol = ensure_symbol_in_universe(args.symbol, args.universe)
-        except ValueError as exc:
-            p.error(str(exc))
+    try:
+        args.symbol = ensure_symbol_in_universe(
+            args.symbol, args.universe or DEFAULT_UNIVERSE
+        )
+    except ValueError as exc:
+        p.error(str(exc))
 
     cfg = build_config(args)
     try:

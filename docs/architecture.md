@@ -1,7 +1,7 @@
 # Architecture
 
 Status: canonical  
-Last reviewed: 2026-12-25  
+Last reviewed: 2026-12-26  
 Source files: `governance/`, `core/`, `paper_trading/`, `backtest/`, `research/`
 
 ## Summary
@@ -26,8 +26,9 @@ contract can later be ported to `myInvestment` with a different adapter.
 governance/
   README.md              repo-wide policy and stage-gate workflow
   validation-gates.md    stage metrics, thresholds, parity and decision trail
-  pipelines.md           central pipeline repository policy and status model
-  pipelines/registry.json  registered pipelines, stage performance, issues, decisions
+  pipelines.md           central pipeline repository policy, allocation bands and risk budgets
+  allocations/policies.json  strategic allocation targets and declared tactical ranges
+  pipelines/registry.json  registered pipelines, allocation/risk approval, stage performance, issues, decisions
   pipeline_registry.py   loader, validator and CLI for the registry
 
 core/
@@ -68,7 +69,7 @@ research/
 
 ```text
 .env -> core/config.py -> paper_trading/cli.py
-  <- core/universes/ (shared symbol scope; --universe or --symbols)
+  <- core/universes/ (shared symbol scope; --universe, --symbols, or default ETF_universe)
   -> core/data.py (fresh closed bars)
   -> promoted strategy in core/
   -> paper_trading/runner.py
@@ -108,6 +109,25 @@ Block numbers describe runtime responsibility, not promotion order. Strategy
 promotion order is `research → backtest → paper → live` as defined in
 `governance/validation-gates.md`; each stage ends with a measured go/no-go gate.
 Governance policy does not execute trades and never relaxes the broker boundary.
+
+### Allocation and risk policy layer
+
+`governance/allocations/policies.json` defines strategic target weights and
+optional tactical ranges. Each registered pipeline selects one policy, a
+per-asset tolerance band in percentage points and an approval state, plus an
+owner-approved risk budget (capital budget, daily VaR, rolling 21-trading-day
+drawdown and exposure limits). Registry defaults apply when a pipeline omits
+these fields: 70% stock/equity, 10% bond/fixed income, 20% cash, a ±5pp band and
+the `ETF_universe` scope. Explicit pipeline values override them. Those records
+are policy metadata, not strategy parameters; changing them requires approval and
+a registration/reset record.
+
+The registry schema can record out-of-band allocation events and risk-limit
+events, each with the alert message, alert delivery outcome and manual-review
+state. Automated risk monitoring and alert transport are **not implemented yet**:
+the operator calculates/checks the limits, records the event and sends the alert
+through the approved channel. No event triggers an automatic rebalance or
+liquidation, and a scheduled recurring rebalance review is future scope.
 
 ## Shared universe scope
 

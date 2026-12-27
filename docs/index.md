@@ -1,7 +1,7 @@
 # Alpaca Trading Knowledge Base
 
 Status: canonical entry point  
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-26
 
 ## What this is
 
@@ -23,7 +23,7 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 
 ## Start here
 
-0. [Governance policy](../governance/README.md), [validation gates](../governance/validation-gates.md) and [pipeline registry policy](../governance/pipelines.md) — repo-wide stage order, go/no-go criteria and per-pipeline status.
+0. [Governance policy](../governance/README.md), [validation gates](../governance/validation-gates.md) and [pipeline registry policy](../governance/pipelines.md) — repo-wide stage order, go/no-go criteria, per-pipeline allocation tolerance bands and risk budgets, and alert/manual-review rules.
 1. [Architecture](architecture.md) — module boundaries and data flow.
 2. [Execution safety](execution-safety.md) — mandatory trading invariants.
 3. [Config](config.md) — environment variables, defaults and gates.
@@ -49,8 +49,9 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 ### Governance
 - [Governance overview](../governance/README.md) — top-level policy and stage-gate workflow
 - [Validation gates and metrics](../governance/validation-gates.md) — research → backtest → paper → live criteria
-- [Pipeline registry policy](../governance/pipelines.md) — central pipeline repository, lifecycle/stage statuses, issues and performance fields
-- [Central pipeline registry](../governance/pipelines/registry.json) — registered pipelines with current stage, lifecycle status, performance and decisions
+- [Pipeline registry policy](../governance/pipelines.md) — central pipeline repository, registration defaults (70/10/20 allocation, ±5pp band, `ETF_universe`), owner-approved risk budgets, alert/manual-review rules, lifecycle/stage statuses, issues and performance fields
+- [Allocation policy catalog](../governance/allocations/policies.json) — strategic target weights, declared tactical ranges and illustrative allocations; the default is `balanced_70_10_20` (70/10/20)
+- [Central pipeline registry](../governance/pipelines/registry.json) — registered pipelines with current stage, lifecycle status, allocation/risk approval, performance, decisions and breach events
 
 ### Core system
 - [Architecture](architecture.md)
@@ -82,6 +83,8 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 - [0005 Extended window and walk-forward OOS](decisions/0005-walk-forward-oos.md)
 - [0006 Three-stage SMA workflow](decisions/0006-three-stage-sma-workflow.md)
 - [0007 Adaptive v1 freeze, warmup fix and v2 enhancement gate](decisions/0007-adaptive-v1-freeze-and-v2-enhancements.md)
+- [0008 Pipeline allocation tolerance bands and risk budgets](decisions/0008-allocation-tolerance-and-risk-budgets.md)
+- [0009 Pipeline and scope defaults](decisions/0009-pipeline-scope-defaults.md)
 
 ### Reference
 - [Glossary](glossary.md)

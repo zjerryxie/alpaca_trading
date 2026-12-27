@@ -9,10 +9,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from core.universes import DEFAULT_UNIVERSE as SHARED_DEFAULT_UNIVERSE
+from core.universes import load_universe_symbols
+
 PROFILE_DIR = Path(__file__).resolve().parent
 
-# Liquid US ETFs and large-cap equities (50 tickers) suitable for 4H/Daily SIP scanning.
-DEFAULT_UNIVERSE: tuple[str, ...] = (
+# Legacy research scope (50 liquid US ETFs/large-cap equities) retained as an
+# explicit ``--universe legacy`` override. The default is the shared universe.
+LEGACY_DEFAULT_UNIVERSE: tuple[str, ...] = (
     # Broad & Sector ETFs
     "SPY", "QQQ", "IWM", "DIA",
     "XLK", "XLF", "XLE", "XLV", "XLI", "XLY", "XLP", "XLU", "XLB", "XLRE", "XLC",
@@ -27,6 +31,8 @@ DEFAULT_UNIVERSE: tuple[str, ...] = (
 STARTER_UNIVERSE: tuple[str, ...] = (
     "SPY", "QQQ", "IWM", "XLK", "XLF", "XLE", "AAPL", "MSFT", "NVDA",
 )
+
+DEFAULT_UNIVERSE: tuple[str, ...] = load_universe_symbols(SHARED_DEFAULT_UNIVERSE)
 
 
 @dataclass(frozen=True)

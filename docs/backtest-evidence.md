@@ -162,9 +162,36 @@ profile (see the [run record](profiles/adaptive-trading-run-2026-12-22.md)):
   of signal changes. Add a no-trade band or drift threshold before attributing
   cost drag to the signal.
 
+## Risk-limit assessment for OOS
+
+Risk thresholds are declared in the pipeline registry
+(`risk_limits`), not invented by the backtest engine. For a formal OOS result
+record, against the approved limits:
+
+- **Daily VaR:** one-day historical VaR at the registered confidence (default
+  95%) and lookback (default 252 trading days), as a percentage of the approved
+  capital budget.
+- **Rolling drawdown:** peak-to-trough loss over a rolling 21-trading-day window,
+  plus the maximum evaluation-window/since-inception drawdown so a prior loss is
+  not hidden by the rolling window.
+- **Exposure:** maximum gross exposure and single-security/issuer concentration
+  against the registered caps.
+- **Sortino and Sharpe:** report both as downside/total-risk performance
+  diagnostics where return data supports them. Schema v2 does not treat either
+  ratio as a loss limit or automatic alert threshold.
+
+A reached threshold (observed value at or beyond the limit) requires a risk
+event record with metric, threshold, observed value, timestamp, report path,
+alert message, delivery outcome and manual-review state. A formal OOS sub-stage
+must carry `risk_assessment_status: "assessed"` and all breach events; an empty
+event list with `not_run` is not evidence of no breach. Automated monitoring and
+alert transport are not implemented yet, so the operator performs the
+calculation, records the event and sends the alert manually. See
+[Pipeline registry policy](../governance/pipelines.md#risk-capital-and-limits).
+
 ## Recommended workflow
 
-1. Register the pipeline's allocation policy/tolerance and get its risk budget/limits approved.
+1. Register the pipeline's allocation policy/tolerance (or inherit the 70/10/20 default, ±5pp band and `ETF_universe` scope) and get its risk budget/limits approved.
 2. Stage security-selection, model, data/cost and benchmark design in `research/`; run only exploratory IS diagnostics and reserve OOS.
 3. In backtest Stage 2A, log IS-only calibration trials, select a robust candidate and record the full-design freeze.
 4. Run Stage 2B validation (`--mode strategy1-validate` / evidence) on untouched OOS with frozen rules; record VaR, rolling drawdown, exposures and any breaches/alerts.

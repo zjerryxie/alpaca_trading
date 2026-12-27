@@ -53,6 +53,12 @@ must pass through governance before it can run in a later block.
    central registry at `governance/pipelines/registry.json` with its current
    stage, lifecycle status, per-stage performance, issues and gate decisions.
    See [Pipeline registry policy](pipelines.md).
+10. **Allocation and risk alerts prompt human review.** Each pipeline registers
+    an allocation tolerance band and an owner-approved risk budget. A weight
+    outside its allowed range, or a risk threshold reached, must be recorded as
+    a timestamped event with alert delivery and manual-review state. Alerts never
+    trigger an automatic rebalance or liquidation, and no scheduled rebalance
+    review is implemented yet.
 
 ## Stage-gate workflow
 
@@ -79,8 +85,11 @@ tracked from `research` to `live` with:
 - overall lifecycle status: `active`, `on_hold`, `blocked`, `completed`,
   `retired`;
 - `current_stage`, `next_step` and the stage gate state;
-- registered allocation policy and deviation band, approved risk capital/limits,
-  research selection/model design;
+- registered allocation policy, tolerance band and approval state, approved
+  risk capital/limits, research selection/model design;
+- registry defaults applied when those fields are omitted: `balanced_70_10_20`
+  (70% equity / 10% fixed income / 20% cash), a ±5pp tolerance band, and the
+  `ETF_universe` investment universe; explicit pipeline values override them;
 - IS calibration and frozen OOS sub-stage records, per-stage metrics, reports,
   risk breaches/alert delivery and manual-review decisions.
 
@@ -97,9 +106,10 @@ Registration is bookkeeping, not approval; the gates in
 
 ## Required artifacts by stage
 
-- **Research:** registered allocation policy/band and risk limits, research note,
-  universe/scope from `core/universes/`, security-selection/model/data-cost design,
-  IS diagnostic and calibration protocol, reserved OOS window.
+- **Research:** registered allocation policy/band and risk limits (or the
+  registry defaults), research note, universe/scope from `core/universes/`
+  (default `ETF_universe`), security-selection/model/data-cost design, IS
+  diagnostic and calibration protocol, reserved OOS window.
 - **Backtest:** IS calibration trial log + freeze record; untouched OOS
   `reports/backtest/` Markdown + JSON, benchmark/slippage/risk evidence and
   breach/alert records, plus decision record under `docs/decisions/`.

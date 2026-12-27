@@ -40,7 +40,12 @@ next stage starts. Each strategy pipeline is registered in the central
 repository at [`governance/pipelines/registry.json`](governance/pipelines/registry.json)
 with its stage, lifecycle status (`active`, `on_hold`, `blocked`, `completed`,
 `retired`), allocation policy/tolerance, risk budget, security/model design,
-calibration/OOS substages, performance and breach/alert decision trail. See
+calibration/OOS substages, performance and breach/alert decision trail. Omitted
+registration fields inherit the defaults: 70% stock / 10% bond / 20% cash, a
+±5pp allocation band and the `ETF_universe` investment universe. Weights
+outside the registered band or risk limits that are reached create recorded
+alerts for manual review; they do not trigger an automatic rebalance, and a
+scheduled rebalance review is not implemented yet. See
 [`governance/README.md`](governance/README.md),
 [`governance/validation-gates.md`](governance/validation-gates.md) and
 [`governance/pipelines.md`](governance/pipelines.md) for the metrics (Sharpe,
@@ -100,6 +105,11 @@ python -m paper_trading.cli --strategy sma --symbols AAPL --compare-ibkr ibkr_fi
 
 Paper is the default. Set `ALPACA_PAPER=false` **and** `ALPACA_ALLOW_LIVE=I_UNDERSTAND_LIVE_TRADING`
 only if you deliberately move to live. Never commit `.env`.
+
+Omitting both `--universe` and `--symbols` uses the default `ETF_universe`
+(32 ETFs) for paper/backtest scope; explicit symbols override it. Omitted pipeline
+registration fields inherit the defaults 70% stock / 10% bond / 20% cash, ±5pp
+allocation band and `ETF_universe`.
 
 Backtest processes do not require Alpaca keys when using `--use-cache` or when
 data is injected; keys are validated only when the data downloader or paper

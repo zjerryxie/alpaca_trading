@@ -108,7 +108,7 @@ def test_backtest_cli_maps_strategy1_modes_and_use_cache(tmp_path, monkeypatch):
     )
     cfg, mode, use_cache = captured[0]
     assert isinstance(cfg, Strategy1Config)
-    assert cfg.symbol == "xlk"
+    assert cfg.symbol == "XLK"
     assert cfg.walk_forward_folds == 3
     assert mode == "validate"
     assert use_cache is True

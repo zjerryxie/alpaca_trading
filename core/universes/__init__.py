@@ -118,6 +118,8 @@ def resolve_symbols(
 
     Supplying both ``universe`` and ``symbols`` is rejected so the operation's
     scope is unambiguous. Matching is uppercased and de-duplicated in order.
+    When no universe, explicit symbols or caller-provided ``default`` is given,
+    the shared ``DEFAULT_UNIVERSE`` (currently ``ETF_universe``) is used.
     """
     explicit = [s.strip().upper() for s in (symbols or []) if s and s.strip()]
     if universe and explicit:
@@ -126,8 +128,10 @@ def resolve_symbols(
         return load_universe_symbols(universe)
     if explicit:
         return tuple(dict.fromkeys(explicit))
-    fallback = [s.strip().upper() for s in (default or []) if s and s.strip()]
-    return tuple(dict.fromkeys(fallback))
+    if default is not None:
+        fallback = [s.strip().upper() for s in default if s and s.strip()]
+        return tuple(dict.fromkeys(fallback))
+    return load_universe_symbols(DEFAULT_UNIVERSE)
 
 
 def ensure_symbol_in_universe(symbol: str, name: str = DEFAULT_UNIVERSE) -> str:

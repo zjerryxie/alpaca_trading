@@ -1,7 +1,7 @@
 # Runbook
 
 Status: canonical  
-Last reviewed: 2026-12-25  
+Last reviewed: 2026-12-26  
 Source files: `governance/validation-gates.md`, `paper_trading/cli.py`, `backtest/cli.py`, `research/README.md`, `requirements.txt`
 
 ## Prerequisites
@@ -41,6 +41,68 @@ Registry policy and status definitions: `governance/pipelines.md`.
 Registration does not bypass any gate in
 [Validation gates](../governance/validation-gates.md).
 
+## Registration and scope defaults
+
+Unless a pipeline explicitly overrides them, registration defaults are:
+
+| Setting | Default |
+|---|---|
+| Allocation | 70% stock/equity, 10% bond/fixed income, 20% cash (`balanced_70_10_20`) |
+| Allocation tolerance band | ±5 percentage points |
+| Investment universe | `ETF_universe` |
+
+Omitted allocation, band, status and universe fields are resolved from the
+registry defaults when the registry is validated, listed or shown. The default
+allocation-tolerance status is `pending_approval`, so defaults never grant gate
+approval or permission to run.
+
+For CLI processes, omitting both `--universe` and `--symbols` uses
+`ETF_universe`; explicit `--symbols` overrides it. Single-symbol paper/backtest
+and research modes validate their symbol against `--universe` or the default
+`ETF_universe`.
+A no-scope paper or backtest run therefore expands to all 32 ETF universe
+instruments instead of three hard-coded symbols; check caps and intended
+exposure first.
+
+## Allocation bands and risk-limit alerts (manual review)
+
+Each pipeline registration carries an allocation policy, per-asset tolerance
+band, allocation-approval state and owner-approved risk budget. Inspect them
+with:
+
+```bash
+python -m governance.pipeline_registry show <pipeline-id>
+```
+
+Before a new Gate 1/OOS/paper run, confirm `allocation_tolerance_status` and
+`risk_limits.status` are `approved` and no required threshold is null. The
+current ±5pp bands and null risk thresholds are `pending_approval` and are
+**not** authority to run; the default band does not change that.
+
+During a formal OOS or paper period:
+
+1. Calculate daily historical VaR (default 95%, 1-day horizon, 252-trading-day
+   lookback), rolling 21-trading-day drawdown, maximum evaluation-window
+   drawdown and exposure. Compare each to the registered limit.
+2. Compare each asset-class weight with the policy target ± registered band and
+   with any declared policy tactical range. A weight inside either is permitted.
+3. If a limit is reached (observed value at or beyond the threshold) or a weight
+   is outside both the tactical range and target band, record an event in the
+   registry:
+   - `allocation_events` at pipeline level for allocation drift;
+   - `risk_events` at the relevant stage or backtest sub-stage for risk limits.
+4. Record the alert message and delivery attempt (`sent`, `failed` or
+   `pending_manual`), then notify the owner through the approved channel. A
+   failed delivery must remain visible and be escalated manually.
+5. Keep `review_status` pending until the owner documents a decision. Alerts do
+   not automatically rebalance, liquidate or retry trading.
+6. For a formal OOS evaluation, an empty `risk_events` list counts as "no
+   breach" only with `risk_assessment_status: "assessed"`; legacy runs use
+   `not_assessed_legacy` with an explicit exemption record.
+
+A scheduled recurring portfolio rebalance review is future scope and is not
+implemented. No calendar job should be assumed to exist.
+
 ## Block 1 — Paper trading (forward-looking)
 
 Commands refresh bars, derive the latest frozen signal, submit capped limit
@@ -61,9 +123,10 @@ Optional flags: `--use-cache` (rehearsal only), `--fast`, `--slow`, `--start`,
 python -m paper_trading.cli --strategy sma --symbols AAPL MSFT SPY --dollars 1000
 ```
 
-`--universe ETF_universe` can replace `--symbols` to use the shared universe
-scope from `core/universes/`; do not combine `--universe` and `--symbols`. A
-full-universe paper run expands order scope, so review caps first.
+`--universe ETF_universe` or omitting both scope flags uses the shared universe
+from `core/universes/` (the default); explicit `--symbols` is the override. Do
+not combine `--universe` and `--symbols`. A full-universe paper run expands order
+scope, so review caps first.
 
 This refreshes bars, derives the latest SMA signal, submits capped limit
 orders, then reconciles the journal.

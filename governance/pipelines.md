@@ -29,19 +29,47 @@ The central registry is `governance/pipelines/registry.json`. Allocation policy
 definitions live separately in `governance/allocations/policies.json`; a pipeline
 selects a policy and records its permitted deviation band at registration.
 
+### Registration defaults
+
+The registry's top-level `defaults` object supplies the owner-set default
+registration values. A pipeline may omit these fields; validation, `list` and
+`show` resolve them from the defaults without rewriting the stored record. Any
+explicit pipeline value overrides its default, so existing pipelines keep their
+recorded policy, band and universe.
+
+| Default field | Value | Meaning |
+|---|---|---|
+| `asset_allocation_policy` | `balanced_70_10_20` | 70% stock/equity, 10% bond/fixed income, 20% cash |
+| `allocation_tolerance_band_pct_points` | `5` | ±5 **percentage points**, applied to each asset class in the selected policy |
+| `allocation_tolerance_status` | `pending_approval` | defaults do not grant gate approval; owner approval is still required |
+| `investment_universe` | `ETF_universe` | shared universe in `core/universes/` used when `scope.universe` is omitted |
+
+An explicit allocation policy or band replaces the default; the default band is
+a single number that applies to all asset classes of whichever policy is
+selected. A per-asset-class map is still accepted for an explicit band. An
+omitted `scope` resolves to `{"universe": "ETF_universe"}`; a supplied scope
+keeps its symbols/benchmark and defaults only its missing `universe`.
+
+The same default universe is the process default for multi-symbol paper/backtest
+selection when no `--universe` or explicit `--symbols` is given; explicit
+`--symbols` remains an override. Single-symbol paper/backtest and research modes
+validate their symbol against `--universe` or the default `ETF_universe`. The
+default values do not approve a pipeline: `allocation_tolerance_status` and
+`risk_limits.status` must still be approved before a new gate can pass.
+
 ## Pipeline registration fields
 
-Each registered pipeline must include:
+Each registered pipeline must include (or inherit from the registry defaults):
 
 | Field | Meaning |
 |---|---|
 | `id`, `name`, `summary` | Stable ID, display name, concise hypothesis |
 | `lifecycle_status`, `current_stage`, `next_step` | Current workflow state and action |
 | `registered_at`, `updated_at` | ISO dates |
-| `scope` | Eligible data/universe/symbol scope and benchmarks; use `core/universes/` |
-| `asset_allocation_policy` | ID from `governance/allocations/policies.json`; allocation is governance policy, not a research tuning choice |
-| `allocation_tolerance_band_pct_points` | Per-asset-class absolute deviation from policy target, in percentage points, fixed at registration |
-| `allocation_tolerance_status` | `pending_approval` or `approved`; no gate can pass until the band is approved |
+| `scope` | Eligible data/universe/symbol scope and benchmarks; use `core/universes/`. Omitted scope resolves to the default `ETF_universe`; omitted `scope.universe` uses it too |
+| `asset_allocation_policy` | ID from `governance/allocations/policies.json`; allocation is governance policy, not a research tuning choice. Omitted uses the default `balanced_70_10_20` |
+| `allocation_tolerance_band_pct_points` | Per-asset-class absolute deviation from policy target, in percentage points (or one number applied to all classes), fixed at registration; combined with any declared policy tactical range. Omitted uses the default 5pp |
+| `allocation_tolerance_status` | `pending_approval` or `approved`; no gate can pass until the band is approved. Omitted uses the default `pending_approval` |
 | `risk_limits` | Approved capital budget and loss/exposure thresholds; no formal Gate 1/OOS/paper promotion until approved |
 | `research_design` | Selection, model and data/cost design (see below) |
 | `source_paths` | Existing repository code/config/evidence paths |
@@ -50,23 +78,57 @@ Each registered pipeline must include:
 ### Asset allocation policy and deviation alerts
 
 `governance/allocations/policies.json` is the central catalog of policy targets
-and any strategy-permitted tactical ranges. The included `balanced_60_30_10`
-policy is an illustrative 60% equity / 30% fixed income / 10% cash allocation;
-it does not approve any pipeline to use that allocation. The existing single-ETF
-pipelines reference `single_equity_etf_tactical_cash` to reflect their actual
-long-only ETF/cash design, not an invented multi-asset portfolio.
+and any strategy-permitted tactical ranges. The default policy,
+`balanced_70_10_20`, is 70% stock/equity / 10% bond/fixed income / 20% cash. The
+`balanced_60_30_10` policy remains an illustrative alternative 60/30/10
+allocation; it does not approve any pipeline to use that allocation. The
+existing single-ETF pipelines explicitly override the default with
+`single_equity_etf_tactical_cash` to reflect their actual long-only ETF/cash
+design, not an invented multi-asset portfolio.
 
-At registration, explicitly choose the policy and set the tolerance band per
-asset class (for example ±5 or ±10 **percentage points**, not a relative percent),
-then mark it approved only after owner review. Existing pipelines are backfilled
-with a provisional ±5pp band for discussion; it is marked `pending_approval` and
-cannot authorize a new gate/run until approved. Actual weights inside both the
-policy's declared tactical range and the registered tolerance are permitted. A weight outside its allowed range must
-create a timestamped allocation-drift event, record target/actual/deviation,
-include the alert delivery outcome, and notify the owner for **manual review**.
-The alert is not an automatic rebalance instruction. Rebalancing requires a
-separate human decision and must remain within the mandate; changing policy or
-bands requires governance approval and a new registration/reset record.
+At registration, choose the policy (or inherit the default) and set the tolerance
+band per asset class (for example ±5 or ±10 **percentage points**, not a relative
+percent; 5 means ±5pp, not ±5% of the target), then mark it approved only after
+owner review. Existing pipelines carry an explicit provisional ±5pp band marked
+`pending_approval` and cannot authorize a new gate/run until approved. The
+registry default band is 5pp with the same pending-approval status; an omitted
+band does not bypass approval.
+
+A weight is permitted when it is inside the policy's declared tactical range for
+that asset class (where one is declared) **or** within the registered band of the
+policy target (target ± band). The band is the accounting tolerance around the
+target; a declared tactical range is part of the mandate, so a signal-driven
+shift inside that range is a model target, not allocation drift. A weight
+outside both the declared tactical range and the target band is out of band and
+must create a timestamped allocation-drift event, record
+target/actual/deviation, include the alert delivery outcome, and notify the
+owner for **manual review**. The alert is not an automatic rebalance
+instruction. Rebalancing requires a separate human decision and must remain
+within the mandate; changing policy or bands requires governance approval and a
+new registration/reset record.
+
+Example allocation event (`allocation_events` is a pipeline-level list):
+
+```json
+{
+  "event_id": "alloc-2026-12-26-001",
+  "occurred_at": "2026-12-26T16:00:00Z",
+  "asset_class": "fixed_income",
+  "target_pct": 30.0,
+  "actual_pct": 37.0,
+  "deviation_pct_points": 7.0,
+  "allowed_band_pct_points": 5.0,
+  "alert_message": "Allocation drift: fixed income 37.0% vs target 30.0% (deviation 7.0pp, band 5.0pp).",
+  "alert_status": "sent",
+  "alert_channel": "owner email",
+  "review_status": "pending"
+}
+```
+
+`review_status` is `pending` until the owner explicitly dispositions the alert as
+`reviewed` (decision recorded) or `resolved` (action completed). An alert with a
+failed or unresolved delivery must stay visible and be escalated manually; no
+automated trading retry is implied.
 
 A scheduled recurring portfolio rebalance review is **future scope, not
 implemented now**. Until an approved review process exists, out-of-band events
@@ -98,10 +160,17 @@ Gate 1 or start formal OOS/paper with missing limits. Historical pipeline gates
 recorded before schema v2 are retained as legacy decisions; they do not waive
 risk approval for any new run or promotion.
 
+"Reached" means the observed value is at or beyond the registered limit
+(for example, daily VaR loss or drawdown equal to or greater than the
+threshold); it does not require the limit to be exceeded. The same rule applies
+to allocation weights at the band boundary.
+
 Sortino ratio is a useful **downside-risk performance metric**, not a standalone
 loss limit: report it with Sharpe when return data supports it, but do not use it
 as a stop/alert threshold. Expected shortfall (CVaR) may be added later; it is
-not a mandatory initial field.
+not a mandatory initial field. An owner may later add a pre-registered minimum
+Sortino/Sharpe quality threshold as a separate, explicitly approved gate
+criterion; schema v2 does not treat either ratio as a risk-stop metric.
 
 When a registered risk threshold is reached or breached, stop treating the run
 as ordinary performance: create a risk event with the metric, threshold,
@@ -242,10 +311,11 @@ requires outcome `go` and a decision document; `failed` requires outcome
 
 ## Registration, updates and validation
 
-1. Add one pipeline at `current_stage: "research"`; choose allocation policy and
-   tolerance band, record risk limits (pending approval is allowed while
-   designing, not when passing Gate 1), fill `research_design`, set source paths,
-   and initialize later stages/sub-stages as `not_started`.
+1. Add one pipeline at `current_stage: "research"`; explicitly choose allocation
+   policy and tolerance band or let the registry defaults apply, record risk
+   limits (pending approval is allowed while designing, not when passing Gate 1),
+   fill `research_design`, set source paths, and initialize later
+   stages/sub-stages as `not_started`.
 2. Update the current stage, sub-stage, metrics, reports, issues and risk events
    as work occurs. Keep JSON and linked evidence/decision docs synchronized.
 3. Record freeze and gate decisions in `docs/decisions/` before changing the
@@ -260,10 +330,12 @@ python -m governance.pipeline_registry show <pipeline-id>
 ```
 
 Validation rejects malformed statuses, unknown allocation-policy references,
-invalid weights/bands, incomplete approved risk thresholds, OOS without frozen
-calibration, missing risk-event delivery/review fields, stage skipping, invalid
-gates and nonexistent source/decision paths. Registration is bookkeeping, not
-approval to trade; it never overrides `AGENTS.md` safety rules or stage gates.
+invalid weights/bands, invalid registry defaults, incomplete approved risk
+thresholds, OOS without frozen calibration, missing risk-event delivery/review
+fields, stage skipping, invalid gates and nonexistent source/decision paths.
+`list` and `show` display the effective record after defaults are applied.
+Registration is bookkeeping, not approval to trade; it never overrides
+`AGENTS.md` safety rules or stage gates.
 
 ## Related
 
@@ -271,4 +343,6 @@ approval to trade; it never overrides `AGENTS.md` safety rules or stage gates.
 - [Validation gates](validation-gates.md)
 - [Allocation policy catalog](allocations/policies.json)
 - [Central pipeline registry](pipelines/registry.json)
+- [Decision 0008: allocation tolerance bands and risk budgets](../docs/decisions/0008-allocation-tolerance-and-risk-budgets.md)
+- [Decision 0009: pipeline and scope defaults](../docs/decisions/0009-pipeline-scope-defaults.md)
 - [AGENTS.md](../AGENTS.md)

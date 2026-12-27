@@ -54,7 +54,14 @@ Every strategy pipeline is also registered in the central repository at
 `governance/pipelines/registry.json` (policy: `governance/pipelines.md`) with
 its current stage, lifecycle status (`active`, `on_hold`, `blocked`,
 `completed`, `retired`), per-stage performance, open issues and gate decisions.
-Registration is bookkeeping, not promotion; validate it with
+Each pipeline also registers an allocation tolerance band and a risk budget
+(capital, daily VaR, rolling 21-trading-day drawdown, exposure limits);
+out-of-band weights or reached limits are recorded alerts for manual review, not
+automatic rebalance instructions. No scheduled rebalance-review process is
+implemented yet. If omitted, a pipeline inherits the registry defaults: 70%
+stock/equity, 10% bond/fixed income, 20% cash, a ±5pp allocation band and the
+`ETF_universe` investment universe; explicit values override them. Registration
+is bookkeeping, not promotion; validate it with
 `python -m governance.pipeline_registry validate`.
 
 ## Knowledge base

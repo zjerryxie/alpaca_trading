@@ -4,7 +4,7 @@ An isolated personal-account strategy profile inside `alpaca_trading` with its o
 configuration, SIP data fetcher/cache, strategy signal engine, 4H/Daily backtester,
 limit-only bracket execution adapter, and documentation.
 
-> **Safety & Boundaries:** Follows [AGENTS.md](../../../AGENTS.md) — personal
+> **Safety & Boundaries:** Follows [AGENTS.md](../../../../AGENTS.md) — personal
 > Alpaca account only, `ALPACA_PAPER=true` by default, limit-only entries and exits,
 > fail-closed `MAX_ORDER_DOLLAR_VALUE` / `MAX_POSITION_DOLLAR_VALUE` caps,
 > idempotent `client_order_id`, and append-only order journaling.

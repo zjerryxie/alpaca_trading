@@ -25,9 +25,11 @@ Stage gates and metrics are defined in `governance/validation-gates.md`.
 
 1. **Idea / research** — define the question, security-selection rule, model,
    data/cost assumptions and IS-only diagnostics. No scheduled process/order
-   path. The registered allocation policy and approved risk budget are inherited;
-   Gate 1 requires a documented design/calibration protocol and reserved,
-   untouched OOS window (not final calibrated parameters).
+   path. The registered allocation policy/tolerance band and approved risk budget
+   are inherited (defaults unless overridden: 70% stock / 10% bond / 20% cash,
+   ±5pp band, `ETF_universe` scope); Gate 1 requires a documented
+   design/calibration protocol and reserved, untouched OOS window (not final
+   calibrated parameters).
 2. **Backtest block** — after Gate 1, calibrate parameters on IS only and log
    every trial; freeze the full design, then measure on untouched OOS without a
    tuning loop. Gate 2 requires OOS metrics, benchmark/slippage and risk-limit

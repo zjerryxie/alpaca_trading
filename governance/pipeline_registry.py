@@ -9,6 +9,7 @@ in ``governance/pipelines.md``; gate criteria live in
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import re
 import sys
@@ -76,8 +77,53 @@ _ISSUE_REQUIRED = (
 )
 
 
+_REGISTRY_DEFAULT_FIELDS = (
+    "asset_allocation_policy",
+    "allocation_tolerance_band_pct_points",
+    "allocation_tolerance_status",
+    "investment_universe",
+)
+
+
 class RegistryError(ValueError):
     """Raised when the pipeline registry cannot be loaded or validated."""
+
+
+def resolve_pipeline_defaults(
+    pipeline: dict[str, Any],
+    registry: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Return a copy of *pipeline* with omitted registration fields defaulted.
+
+    ``registry`` may be a full registry (with a top-level ``defaults`` object) or
+    the defaults object itself. Explicit pipeline values always win. The resolved
+    fields are allocation policy, allocation tolerance band/status, and the
+    investment universe in ``scope``; scope is created when absent.
+    """
+    resolved = copy.deepcopy(pipeline)
+    defaults: dict[str, Any] = {}
+    if isinstance(registry, dict):
+        candidate = registry.get("defaults", registry)
+        if isinstance(candidate, dict):
+            defaults = candidate
+
+    if not resolved.get("asset_allocation_policy"):
+        resolved["asset_allocation_policy"] = defaults.get("asset_allocation_policy")
+    if resolved.get("allocation_tolerance_band_pct_points") is None:
+        resolved["allocation_tolerance_band_pct_points"] = defaults.get(
+            "allocation_tolerance_band_pct_points"
+        )
+    if not resolved.get("allocation_tolerance_status"):
+        resolved["allocation_tolerance_status"] = defaults.get(
+            "allocation_tolerance_status", "pending_approval"
+        )
+    scope = resolved.get("scope")
+    if scope is None:
+        scope = {}
+        resolved["scope"] = scope
+    if isinstance(scope, dict) and not scope.get("universe"):
+        scope["universe"] = defaults.get("investment_universe")
+    return resolved
 
 
 def load_registry(path: str | Path | None = None) -> dict[str, Any]:
@@ -423,11 +469,13 @@ def _validate_pipeline(
     check_paths: bool,
     seen_pipeline_ids: set[str],
     allocation_policy_ids: set[str],
+    defaults: dict[str, Any],
 ) -> None:
     where = f"pipelines[{index}]"
     if not isinstance(pipeline, dict):
         errors.append(f"{where}: pipeline must be an object.")
         return
+    pipeline = resolve_pipeline_defaults(pipeline, defaults)
     for field in _PIPELINE_REQUIRED:
         if field not in pipeline:
             errors.append(f"{where}: missing required field '{field}'.")
@@ -461,16 +509,24 @@ def _validate_pipeline(
 
     if not isinstance(pipeline.get("scope"), dict):
         errors.append(f"{where}: scope must be an object.")
+    elif not _is_nonempty_str(pipeline["scope"].get("universe")):
+        errors.append(f"{where}: scope.universe must be a non-empty string.")
     allocation_policy = pipeline.get("asset_allocation_policy")
     if allocation_policy not in allocation_policy_ids:
         errors.append(f"{where}: unknown asset_allocation_policy {allocation_policy!r}.")
     tolerance = pipeline.get("allocation_tolerance_band_pct_points")
-    if not isinstance(tolerance, dict) or not tolerance:
-        errors.append(f"{where}: allocation_tolerance_band_pct_points must be a non-empty object.")
-    elif any(not isinstance(value, (int, float)) or not 0 <= value <= 100 for value in tolerance.values()):
-        errors.append(f"{where}: allocation tolerance bands must be between 0 and 100 percentage points.")
-    elif allocation_policy in allocation_policy_ids and set(tolerance) != allocation_policy_ids[allocation_policy]:
-        errors.append(f"{where}: tolerance band keys must exactly match the allocation policy asset classes.")
+    if isinstance(tolerance, bool):
+        errors.append(f"{where}: allocation_tolerance_band_pct_points must be a number or object.")
+    elif isinstance(tolerance, (int, float)):
+        if not 0 <= tolerance <= 100:
+            errors.append(f"{where}: allocation tolerance bands must be between 0 and 100 percentage points.")
+    elif isinstance(tolerance, dict) and tolerance:
+        if any(not isinstance(value, (int, float)) or not 0 <= value <= 100 for value in tolerance.values()):
+            errors.append(f"{where}: allocation tolerance bands must be between 0 and 100 percentage points.")
+        elif allocation_policy in allocation_policy_ids and set(tolerance) != allocation_policy_ids[allocation_policy]:
+            errors.append(f"{where}: tolerance band keys must exactly match the allocation policy asset classes.")
+    else:
+        errors.append(f"{where}: allocation_tolerance_band_pct_points must be a number or non-empty object.")
     if pipeline.get("allocation_tolerance_status") not in ("pending_approval", "approved"):
         errors.append(f"{where}: allocation_tolerance_status must be pending_approval or approved.")
     _validate_risk_limits(pipeline.get("risk_limits"), f"{where}.risk_limits", errors)
@@ -698,6 +754,43 @@ def _load_allocation_policy_ids(repo_root: Path, errors: list[str]) -> dict[str,
     return policy_classes
 
 
+def _validate_registry_defaults(
+    defaults: Any,
+    allocation_policy_ids: dict[str, set[str]],
+    errors: list[str],
+    repo_root: Path,
+    check_paths: bool,
+) -> None:
+    if not isinstance(defaults, dict):
+        errors.append("defaults must be an object.")
+        return
+    for field in _REGISTRY_DEFAULT_FIELDS:
+        if field not in defaults:
+            errors.append(f"defaults: missing required field '{field}'.")
+    policy = defaults.get("asset_allocation_policy")
+    if policy not in allocation_policy_ids:
+        errors.append(f"defaults: unknown asset_allocation_policy {policy!r}.")
+    band = defaults.get("allocation_tolerance_band_pct_points")
+    if isinstance(band, bool) or not isinstance(band, (int, float)) or not 0 <= band <= 100:
+        errors.append(
+            "defaults: allocation_tolerance_band_pct_points must be a number between 0 and 100."
+        )
+    status = defaults.get("allocation_tolerance_status")
+    if status not in ("pending_approval", "approved"):
+        errors.append(
+            "defaults: allocation_tolerance_status must be pending_approval or approved."
+        )
+    universe = defaults.get("investment_universe")
+    if not _is_nonempty_str(universe) or Path(universe).name != universe:
+        errors.append("defaults: investment_universe must be a non-empty universe name.")
+    elif check_paths and not _path_exists(
+        repo_root, f"core/universes/{universe}.json"
+    ):
+        errors.append(
+            f"defaults: investment_universe does not exist: core/universes/{universe}.json."
+        )
+
+
 def validate_registry(
     registry: Any,
     *,
@@ -716,6 +809,9 @@ def validate_registry(
     if registry.get("stages") != list(STAGES):
         errors.append(f"stages must be exactly {list(STAGES)}.")
     allocation_policy_ids = _load_allocation_policy_ids(root, errors)
+    defaults = registry.get("defaults")
+    _validate_registry_defaults(defaults, allocation_policy_ids, errors, root, check_paths)
+    defaults_dict = defaults if isinstance(defaults, dict) else {}
     pipelines = registry.get("pipelines")
     if not isinstance(pipelines, list):
         errors.append("pipelines must be a list.")
@@ -723,7 +819,14 @@ def validate_registry(
     seen_ids: set[str] = set()
     for idx, pipeline in enumerate(pipelines):
         _validate_pipeline(
-            pipeline, idx, errors, root, check_paths, seen_ids, allocation_policy_ids
+            pipeline,
+            idx,
+            errors,
+            root,
+            check_paths,
+            seen_ids,
+            allocation_policy_ids,
+            defaults_dict,
         )
     return errors
 
@@ -745,18 +848,26 @@ def _format_list(registry: dict[str, Any]) -> str:
         ("ID", "STAGE", "LIFECYCLE", "STAGE_STATUS", "ALLOCATION / BAND", "RISK", "NEXT_STEP"),
     ]
     for pipeline in registry.get("pipelines", []):
-        stage_name = pipeline.get("current_stage")
-        stage = pipeline.get("stages", {}).get(stage_name, {})
-        risk = pipeline.get("risk_limits", {})
+        effective = resolve_pipeline_defaults(pipeline, registry)
+        stage_name = effective.get("current_stage")
+        stage = effective.get("stages", {}).get(stage_name, {})
+        risk = effective.get("risk_limits", {})
+        tolerance = effective.get("allocation_tolerance_band_pct_points")
+        if isinstance(tolerance, (int, float)) and not isinstance(tolerance, bool):
+            band = tolerance
+        elif isinstance(tolerance, dict):
+            band = max(tolerance.values(), default=0)
+        else:
+            band = 0
         rows.append(
             (
-                pipeline.get("id", ""),
+                effective.get("id", ""),
                 stage_name or "",
-                pipeline.get("lifecycle_status", ""),
+                effective.get("lifecycle_status", ""),
                 stage.get("status", ""),
-                f"{pipeline.get('asset_allocation_policy', '')} ±{max(pipeline.get('allocation_tolerance_band_pct_points', {}).values(), default=0)}pp ({pipeline.get('allocation_tolerance_status', '')})",
+                f"{effective.get('asset_allocation_policy', '')} ±{band}pp ({effective.get('allocation_tolerance_status', '')})",
                 risk.get("status", ""),
-                pipeline.get("next_step", ""),
+                effective.get("next_step", ""),
             )
         )
     widths = [max(len(str(row[i])) for row in rows) for i in range(6)]
@@ -816,7 +927,7 @@ def main(argv: list[str] | None = None) -> int:
     except KeyError as exc:
         print(str(exc), file=sys.stderr)
         return 1
-    print(json.dumps(pipeline, indent=2, ensure_ascii=False))
+    print(json.dumps(resolve_pipeline_defaults(pipeline, registry), indent=2, ensure_ascii=False))
     return 0
 
 

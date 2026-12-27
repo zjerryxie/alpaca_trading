@@ -14,25 +14,34 @@ import argparse
 from dataclasses import replace
 
 from research.strategies.mtf_rsi_pullback.backtest import MTFBacktestEngine, run_mtf_evidence
-from research.strategies.mtf_rsi_pullback.config import DEFAULT_UNIVERSE, STARTER_UNIVERSE, MTFRSIPullbackConfig
+from research.strategies.mtf_rsi_pullback.config import (
+    LEGACY_DEFAULT_UNIVERSE,
+    STARTER_UNIVERSE,
+    MTFRSIPullbackConfig,
+)
 from research.strategies.mtf_rsi_pullback.data import SIPDataClient, inspect_4h_alignment
 from research.strategies.mtf_rsi_pullback.execution import MTFBracketExecutor
 from research.strategies.mtf_rsi_pullback.strategy import MTFRSIPullbackStrategy
-from core.universes import available_universes, load_universe_symbols
+from core.universes import (
+    DEFAULT_UNIVERSE as SHARED_DEFAULT_UNIVERSE,
+    available_universes,
+    load_universe_symbols,
+)
 
 
 def _shared_universe_choices() -> tuple[str, ...]:
-    return tuple(name for name in available_universes() if name not in {"default", "starter"})
+    return tuple(
+        name for name in available_universes() if name not in {"legacy", "starter"}
+    )
 
 
 def _build_config(args: argparse.Namespace) -> MTFRSIPullbackConfig:
-    if args.universe == "starter":
+    if args.symbols:
+        symbols = tuple(s.strip().upper() for s in args.symbols if s.strip())
+    elif args.universe == "starter":
         symbols = STARTER_UNIVERSE
-    elif args.universe == "default":
-        if args.symbols:
-            symbols = tuple(s.strip().upper() for s in args.symbols if s.strip())
-        else:
-            symbols = DEFAULT_UNIVERSE
+    elif args.universe == "legacy":
+        symbols = LEGACY_DEFAULT_UNIVERSE
     else:
         symbols = load_universe_symbols(args.universe)
 
@@ -189,9 +198,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--universe",
-        choices=["default", "starter", *_shared_universe_choices()],
-        default="default",
-        help="Scope for research: legacy default/starter or a shared universe in core/universes",
+        choices=["legacy", "starter", *_shared_universe_choices()],
+        default=SHARED_DEFAULT_UNIVERSE,
+        help=f"Scope for research: shared default ({SHARED_DEFAULT_UNIVERSE}), legacy, starter, or another shared universe",
     )
     parser.add_argument("--symbols", nargs="+", default=None, help="Override universe symbols")
     parser.add_argument("--feed", choices=["sip", "iex", "delayed_sip"], default="sip")

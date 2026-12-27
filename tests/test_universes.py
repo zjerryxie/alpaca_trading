@@ -22,6 +22,7 @@ from core.universes import (
 import research.strategies.adaptive_trading.cli as adaptive_cli
 import research.strategies.hybrid_sma_rsi.cli as hybrid_cli
 import research.strategies.mtf_rsi_pullback.cli as mtf_cli
+from research.strategies.mtf_rsi_pullback.config import MTFRSIPullbackConfig
 
 
 def test_shared_etf_universe_is_available_in_core():
@@ -44,6 +45,7 @@ def test_universe_loader_validates_names_and_files():
 
 
 def test_resolve_symbols_uses_shared_universe_or_explicit_scope():
+    assert resolve_symbols() == load_universe_symbols()
     assert resolve_symbols(universe="ETF_universe") == load_universe_symbols()
     assert resolve_symbols(symbols=["xlk", "XLK", "spy"]) == ("XLK", "SPY")
     assert resolve_symbols(default=("aapl", "msft")) == ("AAPL", "MSFT")
@@ -89,6 +91,61 @@ def test_paper_cli_loads_symbol_scope_from_shared_universe(monkeypatch, tmp_path
     assert '"universe": "ETF_universe"' in metadata[0].read_text()
 
 
+def test_paper_cli_defaults_to_shared_universe(monkeypatch, tmp_path):
+    fake_settings = SimpleNamespace(
+        benchmark_symbol="SPY",
+        oos_split_ratio=0.3,
+        validate=lambda: None,
+    )
+    monkeypatch.setattr(paper_cli, "settings", fake_settings)
+    captured = []
+
+    def fake_run_sma_paper(symbols, fast, slow, order_dollars, compare_ibkr=None):
+        captured.append(list(symbols))
+        return RunOutput("Paper", "ok", {"mode": "sma"})
+
+    monkeypatch.setattr(paper_cli, "run_sma_paper", fake_run_sma_paper)
+    paper_cli.main(["--strategy", "sma", "--report-dir", str(tmp_path)])
+    assert captured == [list(load_universe_symbols())]
+    metadata = list((tmp_path / "paper_trading").glob("*.json"))
+    assert len(metadata) == 1
+    assert '"universe": "ETF_universe"' in metadata[0].read_text()
+
+
+def test_backtest_cli_defaults_to_shared_universe(monkeypatch):
+    captured = []
+
+    def fake_run_portfolio(
+        symbols, lookback, top_n, benchmark, rebalance_every, use_bil
+    ):
+        captured.append(list(symbols))
+        return RunOutput("Portfolio", "ok", {"mode": "portfolio"})
+
+    monkeypatch.setattr(backtest_cli, "run_portfolio", fake_run_portfolio)
+    backtest_cli.main(["--mode", "portfolio", "--no-report"])
+    assert captured == [list(load_universe_symbols())]
+
+
+def test_paper_cli_strategy1_defaults_symbol_validation_to_shared_universe(
+    monkeypatch,
+):
+    fake_settings = SimpleNamespace(
+        benchmark_symbol="SPY",
+        oos_split_ratio=0.3,
+        validate=lambda: None,
+    )
+    monkeypatch.setattr(paper_cli, "settings", fake_settings)
+
+    def should_not_run(*args, **kwargs):
+        raise AssertionError("paper executor should not run for out-of-universe symbol")
+
+    monkeypatch.setattr(paper_cli, "run_strategy1_paper", should_not_run)
+    with pytest.raises(SystemExit):
+        paper_cli.main(
+            ["--strategy", "strategy_1", "--symbol", "AAPL", "--no-report"]
+        )
+
+
 def test_paper_cli_strategy1_rejects_symbol_outside_shared_universe(monkeypatch, tmp_path):
     fake_settings = SimpleNamespace(
         benchmark_symbol="SPY",
@@ -131,6 +188,11 @@ def test_backtest_cli_loads_symbol_scope_from_shared_universe(monkeypatch, tmp_p
     assert captured == [list(load_universe_symbols())]
 
 
+def test_research_mtf_default_universe_is_shared_etf_universe():
+    cfg = MTFRSIPullbackConfig()
+    assert cfg.symbols == load_universe_symbols()
+
+
 def test_research_mtf_builds_config_from_shared_universe():
     assert "ETF_universe" in mtf_cli._shared_universe_choices()
     args = argparse.Namespace(
@@ -147,6 +209,20 @@ def test_research_mtf_builds_config_from_shared_universe():
     )
     cfg = mtf_cli._build_config(args)
     assert cfg.symbols == load_universe_symbols()
+    args.symbols = ["aapl", "msft"]
+    cfg = mtf_cli._build_config(args)
+    assert cfg.symbols == ("AAPL", "MSFT")
+
+
+@pytest.mark.parametrize("module", [adaptive_cli, hybrid_cli])
+def test_research_single_symbol_clis_default_to_shared_universe(
+    module, monkeypatch, capsys
+):
+    monkeypatch.setattr("sys.argv", ["prog", "--symbol", "AAPL"])
+    with pytest.raises(SystemExit) as exc:
+        module.main()
+    assert exc.value.code == 2
+    assert "not in shared universe" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("module", [adaptive_cli, hybrid_cli])

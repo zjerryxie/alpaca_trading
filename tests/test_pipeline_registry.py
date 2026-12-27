@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from core.universes import DEFAULT_UNIVERSE
 from governance import pipeline_registry as pr
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +36,69 @@ def test_central_registry_exists_and_is_valid():
         "hybrid_sma_rsi",
         "mtf_rsi_pullback",
     }
+
+
+def test_registry_defaults_set_policy_band_and_universe():
+    registry = _load()
+    defaults = registry["defaults"]
+    assert defaults["asset_allocation_policy"] == "balanced_70_10_20"
+    assert defaults["allocation_tolerance_band_pct_points"] == 5
+    assert defaults["allocation_tolerance_status"] == "pending_approval"
+    assert defaults["investment_universe"] == "ETF_universe"
+    policies = json.loads(
+        (GOVERNANCE / "allocations" / "policies.json").read_text(encoding="utf-8")
+    )["policies"]
+    assert policies["balanced_70_10_20"]["target_weights_pct"] == {
+        "equity": 70,
+        "fixed_income": 10,
+        "cash": 20,
+    }
+
+
+def test_pipeline_registration_uses_defaults_when_fields_are_omitted():
+    registry = _load()
+    pipeline = pr.get_pipeline(registry, "hybrid_sma_rsi")
+    for field in (
+        "asset_allocation_policy",
+        "allocation_tolerance_band_pct_points",
+        "allocation_tolerance_status",
+    ):
+        pipeline.pop(field)
+    pipeline["scope"].pop("universe")
+    assert _errors(registry) == []
+    effective = pr.resolve_pipeline_defaults(pipeline, registry)
+    assert effective["asset_allocation_policy"] == "balanced_70_10_20"
+    assert effective["allocation_tolerance_band_pct_points"] == 5
+    assert effective["allocation_tolerance_status"] == "pending_approval"
+    assert effective["scope"]["universe"] == "ETF_universe"
+
+
+def test_pipeline_scope_itself_defaults_to_shared_universe():
+    registry = _load()
+    pipeline = pr.get_pipeline(registry, "hybrid_sma_rsi")
+    pipeline.pop("scope")
+    assert _errors(registry) == []
+    effective = pr.resolve_pipeline_defaults(pipeline, registry)
+    assert effective["scope"] == {"universe": "ETF_universe"}
+
+
+def test_pipeline_explicit_allocation_overrides_defaults():
+    registry = _load()
+    pipeline = pr.get_pipeline(registry, "strategy_1")
+    effective = pr.resolve_pipeline_defaults(pipeline, registry)
+    assert effective["asset_allocation_policy"] == "single_equity_etf_tactical_cash"
+    assert effective["scope"]["universe"] == "ETF_universe"
+
+
+def test_registry_default_universe_matches_shared_loader():
+    assert _load()["defaults"]["investment_universe"] == DEFAULT_UNIVERSE
+
+
+def test_registry_requires_valid_defaults():
+    registry = _load()
+    registry.pop("defaults")
+    errors = _errors(registry)
+    assert "defaults must be an object." in errors
 
 
 def test_every_pipeline_has_all_stages_and_known_statuses():
@@ -245,6 +309,14 @@ def test_registry_cli_validate_list_and_show(capsys):
         "oos_validation",
         "risk_events",
         "pending_manual",
+        "allocation_events",
+        "daily_var",
+        "Rolling drawdown",
+        "Sortino ratio",
+        "scheduled recurring portfolio rebalance review",
+        "Registration defaults",
+        "balanced_70_10_20",
+        "investment_universe",
     ],
 )
 def test_pipeline_policy_documents_status_model(marker):
