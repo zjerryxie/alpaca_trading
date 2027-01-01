@@ -31,6 +31,15 @@ reports/
 # Local upstream research checkout (not vendored into this repo)
 research/TradingAgents/
 
+# Local assistant/runtime state (kept on disk, not versioned)
+/.dsh/
+/.index-state.json
+/.memsearch/.index-state.json
+/.memsearch/memory/
+/.opencode/
+/memory/
+/dsh-web-qr.png
+
 # IDE / OS
 .DS_Store
 .vscode/
