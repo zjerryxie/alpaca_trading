@@ -1,8 +1,8 @@
 # Runbook
 
 Status: canonical  
-Last reviewed: 2026-12-26  
-Source files: `governance/validation-gates.md`, `paper_trading/cli.py`, `backtest/cli.py`, `research/README.md`, `requirements.txt`
+Last reviewed: 2026-12-28  
+Source files: `governance/validation-gates.md`, `paper_trading/cli.py`, `backtest/cli.py`, `research/README.md`, `integrations/`, `requirements.txt`
 
 ## Prerequisites
 
@@ -12,8 +12,11 @@ source .venv/bin/activate       # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Create a local `.env` with your paper keys. No tracked `.env.example` exists in
-the current tree, and no credentials belong in the repo.
+Create a local `.env` from `.env.example` with your paper keys and optional
+integration settings. No credentials belong in the repo. For MySQL/web access,
+SSH credentials come from `PA_PASS_FILE` (default `~/VC-Project/.pa_pass`) and
+MySQL/web secrets are read at runtime from the server's `private/` files; see
+[MySQL and web publishing integration](integrations.md).
 
 Paper commands validate config at startup and therefore require paper keys.
 Backtest commands require keys only when fetching missing data; cached or
@@ -28,18 +31,82 @@ python -m pytest
 `pytest` also works because `pyproject.toml` sets `pythonpath = ["."]`.
 See [Testing](testing.md).
 
-Verify the central pipeline registry (every pipeline's stage, lifecycle status,
-performance, issues and gate decisions):
+Verify SSH, the MySQL tunnel and the live read-only web mirror:
 
 ```bash
-python -m governance.pipeline_registry validate
-python -m governance.pipeline_registry list
-python -m governance.pipeline_registry show strategy_1
+python -m integrations.cli check
 ```
 
-Registry policy and status definitions: `governance/pipelines.md`.
-Registration does not bypass any gate in
-[Validation gates](../governance/validation-gates.md).
+## MySQL and web reporting mirror
+
+`integrations/` mirrors local paper/backtest reports, order journals, the
+pipeline registry and the shared universe into MySQL `zxie24$redwood`
+(`alpaca_*` tables) and serves the Redwood web2py page
+`https://www.redwood-capital.net/alpaca/index`. It is reporting-only: it never
+places orders or contacts a broker, and it does not modify `console_*` tables
+or legacy `zxie24$Trading`.
+
+```bash
+# Preview / upload web2py files (backs up old files, reloads workers)
+python -m integrations.cli deploy --dry-run
+
+# Save the local snapshot to MySQL directly (via SSH tunnel)
+python -m integrations.cli sync --dry-run
+python -m integrations.cli sync
+
+# Push the snapshot through the Basic-Auth web endpoint
+python -m integrations.cli push
+
+# Deploy + sync MySQL + verify the authenticated live page
+python -m integrations.cli publish
+python -m integrations.cli publish --skip-deploy
+```
+
+Access helpers, environment variables, web routes and schema/deployment rules
+are documented in [MySQL and web publishing integration](integrations.md); the
+`mysql-web-integration` skill gives the agent checklist. Never print or commit
+credentials from `.env` or the server's `private/` files.
+
+Verify governance policy artefacts and the central registry:
+
+```bash
+# Data policy: collection -> cleaning -> normalization -> split
+# (calibration/validation/out-of-sample) -> assignment -> backup -> storage
+python -m governance.data_policy validate
+python -m governance.data_policy list
+python -m governance.data_policy assignments
+python -m governance.data_policy show collection
+python -m governance.data_policy show out_of_sample
+python -m governance.data_policy show out_of_sample_final
+
+# Focused numbered strategy universe (currently #1) and pipeline registry
+python -m governance.strategy_universe validate
+python -m governance.strategy_universe list
+python -m governance.strategy_universe show 1        # or '#1' or two_tranche_adjustable_stop
+
+python -m governance.pipeline_registry validate
+python -m governance.pipeline_registry list
+python -m governance.pipeline_registry show two_tranche_adjustable_stop
+```
+
+Data policy details, approved sources, split partitions, data-usage
+assignments, backup rules and storage/MySQL scope: `governance/data-policy.md`
+and `governance/data/policy.json`. Quantitative researcher/strategist work also
+follows `governance/quant-researcher-checklist.md` (not macro/discretionary or
+other researchers). Calibration is for fitting, validation is one
+pre-registered selection pass per design, out-of-sample is single-use Gate 2
+evidence only, and forward paper data (Gate 3), live production data (Gate 4
+incubation and Gate 5 production monitoring) follow the stage gates. The current `split_oos()` helper is legacy two-way; new
+formal designs must include a validation partition or a documented nested
+walk-forward equivalent.
+
+Strategy family definitions and feasibility notes:
+`governance/strategy-universe.md` and
+`governance/strategies/strategy_universe.json`. On registration every pipeline
+must select one or more numbered strategy families from the universe and declare
+their IDs in `strategy_families`; unknown or missing families fail validation.
+Registry policy and status definitions: `governance/pipelines.md`. Registration
+does not bypass any gate in [Validation gates](../governance/validation-gates.md).
 
 ## Registration and scope defaults
 
@@ -54,7 +121,8 @@ Unless a pipeline explicitly overrides them, registration defaults are:
 Omitted allocation, band, status and universe fields are resolved from the
 registry defaults when the registry is validated, listed or shown. The default
 allocation-tolerance status is `pending_approval`, so defaults never grant gate
-approval or permission to run.
+approval or permission to run. `strategy_families` is different: it has **no
+default** and must explicitly reference registered IDs from the strategy universe.
 
 For CLI processes, omitting both `--universe` and `--symbols` uses
 `ETF_universe`; explicit `--symbols` overrides it. Single-symbol paper/backtest
@@ -81,9 +149,11 @@ current ±5pp bands and null risk thresholds are `pending_approval` and are
 
 During a formal OOS or paper period:
 
-1. Calculate daily historical VaR (default 95%, 1-day horizon, 252-trading-day
-   lookback), rolling 21-trading-day drawdown, maximum evaluation-window
-   drawdown and exposure. Compare each to the registered limit.
+1. Calculate the registered daily tail-risk measure (historical VaR or expected
+   shortfall, with its registered confidence and lookback), registered drawdown
+   metric(s), maximum evaluation-window drawdown and exposure. Compare each to
+   the registered limit; if a threshold was fixed at Gate 1, use the frozen
+   value.
 2. Compare each asset-class weight with the policy target ± registered band and
    with any declared policy tactical range. A weight inside either is permitted.
 3. If a limit is reached (observed value at or beyond the threshold) or a weight
@@ -192,21 +262,41 @@ Research never writes config and validation never changes parameters.
 
 See [Strategy 1](profiles/strategy-1.md).
 
+### buy-with-stop-loss exploratory backtest
+
+```bash
+# Fresh Alpaca IEX daily bars (with 1y warmup); exploratory only, not Gate-2 evidence
+python -m backtest.cli --mode buy-with-stop-loss \
+  --symbol MU --universe Stock_universe \
+  --start 2026-07-29 --end 2026-11-09 --capital 100000
+
+# Reuse cached local Parquet bars
+python -m backtest.cli --mode buy-with-stop-loss --symbol MU --use-cache
+```
+
+Defaults: `daily_reset=False` (5σ accumulated-peak trail, no rotation),
+limit offset `0.5σ`, 42-day σ window, 14-day ATR window, SPY benchmark, 0 bps
+exploratory slippage. Symbol scope is the shared `Stock_universe` (currently
+MU). This mode writes reports under `reports/backtest/` and never submits
+orders. See [Buy-with-stop-loss profile](profiles/buy-with-stop-loss.md) and
+[the design doc](../research/ideas/volatility-trailing-stop-limit.md).
+
 ## Block 3 — Research (staging, not running)
 
 Research is intentionally not a production runner. It holds ideas and
 experimental prototypes. Explore it by reading files, not scheduling it:
 
 - `research/README.md` — staging rules and promotion path
-- `research/ideas/` — feasibility studies (streaming/VectorBT, adaptive v2)
+- `research/ideas/` — feasibility studies (streaming/VectorBT, adaptive v2,
+  two-tier trailing stop, volatility-scaled trailing stop-limit)
 - `research/strategies/` — experimental prototypes (`adaptive_trading`,
   `hybrid_sma_rsi`, `mtf_rsi_pullback`); legacy exploratory CLIs are for
   inspection only and are not production processes
 
 Shared universe scope lives in `core/universes/` and is used by all three blocks:
-`ETF_universe.json` (32 US ETFs) plus the `core.universes` loader. Research
-prototypes can read it with `--universe ETF_universe`; see
-[Shared universes](universes.md).
+`ETF_universe.json` (32 US ETFs), `Stock_universe.json` (research single-stock
+scope: MU) plus the `core.universes` loader. Research prototypes can read them
+with `--universe`; see [Shared universes](universes.md).
 
 The adaptive 2026-12-22 review, corrected results, extended-history results and
 v2 roadmap are in the
@@ -220,9 +310,11 @@ it. Use `check-alignment` before trusting a 4H scan in any future promotion.
 
 ## Safe operating sequence
 
-Stage order is strict: **research → backtest → paper → live**. Do not begin a
-later stage until the earlier gate in
-[Validation gates](../governance/validation-gates.md) passes.
+Stage order is strict: **research → backtest → paper → live → live_production**.
+Do not begin a later stage until the earlier gate in
+[Validation gates](../governance/validation-gates.md) passes. Gate 5 is
+continuing production monitoring with a kill switch and the demotion path scale
+down → Gate 4 incubation → Gate 3 paper.
 
 1. Run `python -m pytest`.
 2. Register the pipeline's allocation policy/tolerance and get its risk budget
@@ -232,10 +324,15 @@ later stage until the earlier gate in
 3. In backtest Stage 2A, calibrate parameters on IS only; log trials, freeze the
    full design and record a decision/freeze checkpoint.
 4. Run Stage 2B OOS validation with frozen rules and fresh untouched data. Record
-   allocation-matched benchmark, performance, slippage, VaR/rolling drawdown and
-   exposure assessments, plus every breach and alert/manual-review outcome. Gate
+   allocation-matched benchmark, performance, slippage, daily tail
+   risk/drawdown and exposure assessments, plus every breach and
+   alert/manual-review outcome. Gate
    2 thresholds remain Sharpe > 1.5 (min 1.0), MDD < 15–20%, profit factor > 1.5,
-   benchmark and robustness criteria; no OOS tuning.
+   benchmark and robustness criteria; no OOS tuning. Disclose pre-registered and
+   actual trial counts and a multiple-testing/trial-count adjustment. For
+   leveraged/inverse/high-volatility products, report the pre-registered
+   `2020_covid_crash` and `2022_bear` stress results, gap/stop slippage,
+   ex-distribution handling and volatility-decay/financing costs.
 5. If the design changes after OOS inspection, mark that window contaminated and
    reserve a fresh holdout before evaluation.
 6. Run `paper_trading.cli` only after Gate 2, using the frozen design; monitor and
@@ -247,11 +344,16 @@ later stage until the earlier gate in
    breaches, and documented risk-event dispositions.
 8. Live requires explicit approval plus `ALPACA_PAPER=false` and
    `ALPACA_ALLOW_LIVE=I_UNDERSTAND_LIVE_TRADING`; start with small-capital
-   incubation (4+ weeks) and Gate 4 before scaling or reverting.
+   incubation (4+ weeks) and Gate 4 before scaling or reverting. Before Gate 4
+   scaling, configure `live_monitoring` (review cadence, parity/slippage/
+   drawdown/tail-risk/alpha-decay/ops triggers, demotion path and manual/automated
+   kill switch with `auto_rebalance: false`); Gate 5 requires ongoing review and
+   explicit continue/scale-down/demote decisions.
 
 ## Shared universe scope
 
-- Canonical files: `core/universes/*.json` (default `ETF_universe.json`).
+- Canonical files: `core/universes/*.json` (default `ETF_universe.json`;
+  `Stock_universe.json` is the shared MU single-stock research scope).
 - Loader/validation: `core/universes/__init__.py`.
 - Paper/backtest multi-symbol CLIs: `--universe ETF_universe` or explicit
   `--symbols`; never both.
@@ -289,4 +391,5 @@ data regardless of cache (except explicit strategy_1 `--use-cache` rehearsal).
 - [Validation gates](../governance/validation-gates.md)
 - [Config](config.md)
 - [Execution safety](execution-safety.md)
+- [MySQL and web publishing integration](integrations.md)
 - [Troubleshooting](troubleshooting.md)

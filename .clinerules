@@ -18,3 +18,7 @@ Key reminders:
 - Keep data, strategy, backtest and execution modules separate.
 - Do not tune parameters on the same window used to report performance.
 - Never commit `.env`, credentials, API keys or account identifiers.
+- MySQL/web work (`integrations/`, Redwood web2py app) is a read-only reporting
+  mirror: no broker calls or order placement there, no `console_*` or legacy
+  `zxie24$Trading` edits, no printing credentials. Read `docs/integrations.md`
+  and use the `mysql-web-integration` skill.

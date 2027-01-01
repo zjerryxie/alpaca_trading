@@ -22,7 +22,7 @@ paths; they should not make network calls or require live credentials.
 | `test_reporting.py` | Markdown + JSON report artifacts, backtest/paper CLI report writing and `--no-report` |
 | `test_universes.py` | Shared `core/universes` loader, default `ETF_universe` scope resolution and paper/backtest/research integration |
 | `test_governance.py` | Top-level governance policy, stage order, gate metrics and doc links |
-| `test_pipeline_registry.py` | Registry schema, registration defaults (70/10/20, ±5pp, `ETF_universe`), stage ordering, allocation-policy/tolerance validation, approved risk-limit requirements, risk-event delivery/review fields, OOS freeze rule and registry CLI |
+| `test_pipeline_registry.py` | Registry schema v4, registration defaults (70/10/20, ±5pp, `ETF_universe`), five-stage ordering including `live_production`/Gate 5, allocation-policy/tolerance validation, approved risk-limit requirements, instrument risk profile, trial accounting/multiple-testing, live monitoring/kill switch, risk-event delivery/review fields, OOS freeze rule and registry CLI |
 | `test_strategy.py` | SMA crossover directionality |
 | `test_backtest.py` | Signal at close fills at next open; flat without signals |
 | `test_evidence.py` | OOS split, slippage sweep, benchmark/excess/beta, fill comparison |
@@ -30,6 +30,7 @@ paths; they should not make network calls or require live credentials.
 | `test_execution.py` | Limit submission, caps, replay, partial fills, journal, adapter gate |
 | `test_mtf_rsi_pullback.py` | MTF config, RSI/ATR, bar alignment, SIP request, strategy, backtest, bracket execution |
 | `test_strategy_1.py` | Frozen config, next-bar evidence, walk-forward OOS, IS-only research, strategy_1 paper helpers |
+| `test_buy_with_stop_loss.py` | Stop-loss config validation, indicator lag/warmup, trailing ratchet, gap/limit/triggered-not-filled fills, 14-day rotation, daily-reset variant, report and CLI dispatch |
 
 ## Safety invariants proven in tests
 
@@ -46,8 +47,9 @@ paths; they should not make network calls or require live credentials.
 - MTF max concurrent positions and dollar caps fail closed.
 - MTF client order IDs are deterministic and within Alpaca's length limit.
 - A new gate cannot pass with unapproved risk limits or allocation tolerance.
-- Approved risk limits require explicit capital, VaR, drawdown and exposure
-  thresholds.
+- Approved risk limits require explicit capital, daily tail-risk (VaR or
+  expected shortfall), drawdown and exposure thresholds; expected-shortfall
+  measures, capital sleeves and fixed max-drawdown caps are validated.
 - OOS validation requires completed calibration with frozen parameters.
 - Risk-event records missing alert delivery or manual-review fields are rejected.
 - Omitted pipeline allocation, band and universe fields resolve to the registry

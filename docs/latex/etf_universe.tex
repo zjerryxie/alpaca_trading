@@ -1,0 +1,132 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black}
+
+\title{ETF Investment Universe (ETF\_universe)\\Default Symbol Scope}
+\author{Alpaca personal trading project (paper only)}
+\date{2026-12-28}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This note lists the default shared investment universe \texttt{ETF\_universe} (32 ETFs, saved 2026-12-25). It is the single source of truth for symbol scope across paper trading, backtest and research blocks (\texttt{core/universes/ETF\_universe.json}). This is a personal research/paper project, not a fund and not a track record.
+\end{abstract}
+
+\section{Scope and safety}
+\begin{itemize}[leftmargin=*]
+  \item Personal Alpaca paper workflow only. \texttt{ALPACA\_PAPER=true} by default; live trading is locked.
+  \item Shared universe scope lives only in \texttt{core/universes/}; no block-local duplicates.
+  \item No client claims. Results are exploratory, not a track record.
+\end{itemize}
+
+\section{Universe at a glance}
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Property & Value \\
+\midrule
+Name & \texttt{ETF\_universe} \\
+Count & 32 symbols \\
+Saved at & 2026-12-25 \\
+Source file & \texttt{core/universes/ETF\_universe.json} \\
+Scope & Paper trading, backtest, research (single source of truth) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Sector summary}
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Theme & Count \\
+\midrule
+Technology / AI / Semis / Software / Cyber & 14 \\
+Healthcare & 5 \\
+Energy & 3 \\
+Financials & 3 \\
+Aerospace \& Defense & 3 \\
+Materials / Critical minerals & 3 \\
+Broad market & 1 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Constituents}
+\begin{longtable}{clp{9cm}}
+\toprule
+\# & Ticker & Fund name \\
+\midrule
+\endfirsthead
+\toprule
+\# & Ticker & Fund name \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+1  & AIQ  & Global X Artificial Intelligence \& Technology ETF \\
+2  & BAI  & iShares A.I. Innovation and Tech Active ETF \\
+3  & SOXX & iShares Semiconductor ETF \\
+4  & SMH  & VanEck Semiconductor ETF \\
+5  & QQQ  & Invesco QQQ Trust \\
+6  & TQQQ & ProShares UltraPro QQQ \\
+7  & XLK  & State Street Technology Select Sector SPDR ETF \\
+8  & TECL & Direxion Daily Technology Bull 3X Shares \\
+9  & VGT  & Vanguard Information Technology ETF \\
+10 & IGM  & iShares Expanded Tech Sector ETF \\
+11 & XLE  & State Street Energy Select Sector SPDR ETF \\
+12 & XLF  & State Street Financial Select Sector SPDR ETF \\
+13 & FNCL & Fidelity MSCI Financials Index ETF \\
+14 & ITA  & iShares U.S. Aerospace \& Defense ETF \\
+15 & PPA  & Invesco Aerospace \& Defense ETF \\
+16 & SHLD & Global X Defense Tech ETF \\
+17 & REMX & VanEck Rare Earth and Strategic Metals ETF \\
+18 & SETM & Sprott Critical Materials ETF \\
+19 & QTUM & Defiance Quantum ETF \\
+20 & CHPX & Global X AI Semiconductor \& Quantum ETF \\
+21 & XLV  & State Street Health Care Select Sector SPDR ETF \\
+22 & IBB  & iShares Biotechnology ETF \\
+23 & XOP  & State Street SPDR S\&P Oil \& Gas Exploration \& Production ETF \\
+24 & MLPX & Global X MLP \& Energy Infrastructure ETF \\
+25 & KBE  & State Street SPDR S\&P Bank ETF \\
+26 & IXJ  & iShares Global Healthcare ETF \\
+27 & PPH  & VanEck Pharmaceutical ETF \\
+28 & IHI  & iShares U.S. Medical Devices ETF \\
+29 & IGV  & iShares Expanded Tech-Software Sector ETF \\
+30 & CIBR & First Trust NASDAQ Cybersecurity ETF \\
+31 & COPX & Global X Copper Miners ETF \\
+32 & SPY  & State Street SPDR S\&P 500 ETF Trust \\
+\end{longtable}
+
+\section{Sector grouping}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Technology / AI / Semis / Software / Cyber (14):} AIQ, BAI, SOXX, SMH, QQQ, TQQQ, XLK, TECL, VGT, IGM, QTUM, CHPX, IGV, CIBR
+  \item \textbf{Healthcare (5):} XLV, IBB, IXJ, PPH, IHI
+  \item \textbf{Energy (3):} XLE, XOP, MLPX
+  \item \textbf{Financials (3):} XLF, FNCL, KBE
+  \item \textbf{Aerospace \& Defense (3):} ITA, PPA, SHLD
+  \item \textbf{Materials / Critical minerals (3):} REMX, SETM, COPX
+  \item \textbf{Broad market (1):} SPY
+\end{itemize}
+
+\section{Leveraged products warning}
+\textbf{TQQQ} (ProShares UltraPro QQQ) and \textbf{TECL} (Direxion Daily Technology Bull 3X) are 3$\times$ leveraged, daily-reset products. They are included in the shared universe, so backtests and paper runs on these symbols carry path-decay and volatility-decay risk beyond ordinary ETFs. Treat any result on these two symbols accordingly.
+
+\section{Source files}
+\begin{itemize}[leftmargin=*]
+  \item \texttt{core/universes/ETF\_universe.json} --- canonical universe (symbols + fund names)
+  \item \texttt{core/universes/\_\_init\_\_.py} --- loader
+  \item \texttt{tests/test\_universes.py} --- universe invariants
+  \item \texttt{docs/universes.md} --- universe documentation
+\end{itemize}
+
+\end{document}

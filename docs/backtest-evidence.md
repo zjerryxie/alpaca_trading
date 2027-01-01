@@ -1,8 +1,8 @@
 # Backtest and Evidence
 
 Status: canonical  
-Last reviewed: 2026-12-26
-Source files: `backtest/engine.py`, `backtest/evidence.py`, `backtest/portfolio_engine.py`, `research/strategies/mtf_rsi_pullback/backtest.py`
+Last reviewed: 2027-01-01
+Source files: `backtest/engine.py`, `backtest/evidence.py`, `backtest/portfolio_engine.py`, `research/strategies/mtf_rsi_pullback/backtest.py`, `governance/data/policy.json`
 
 ## Summary
 
@@ -24,7 +24,56 @@ The code supplies mechanical backtest pieces; governance requires operators to
 record calibration, freeze, OOS risk events and paper evidence honestly. Automated
 risk alert delivery is not yet implemented merely by this policy.
 Formal promotion thresholds and the go/no-go decision record are defined in
-[Validation gates](../governance/validation-gates.md).
+[Validation gates](../governance/validation-gates.md). Quantitative
+researcher/strategist work also follows the
+[Quantitative Researcher Checklist](../governance/quant-researcher-checklist.md)
+for factor/signal diagnostics, net simulation, attribution and implementation
+shortfall; that checklist applies only to quantitative research, not
+macro/discretionary or other researchers, and its starting references do not
+replace formal gate thresholds.
+
+Data used for evidence must follow the repository
+[Data policy](../governance/data-policy.md): approved source collection,
+cleaning, normalization, a pre-registered chronological split into calibration /
+validation / out-of-sample, explicit data-usage assignment, backup and recorded
+storage. Assignments bind calibration to fitting/IS diagnostics, validation to
+one pre-registered selection pass per design (not Gate 2 evidence), and
+out-of-sample to a single frozen Gate 2 evaluation after full design freeze.
+OOS success does not approve product deployment directly; forward paper data
+(Gate 3), live production data (Gate 4 incubation and Gate 5 production
+monitoring) follow. The existing `split_oos()`
+helper is two-way legacy evidence; new formal designs must add the validation
+partition or a documented nested walk-forward equivalent, and must record the
+split and assignment manifests before fitting. See
+[Decision 0012](decisions/0012-data-usage-assignments.md).
+
+## Why our backtest gates differ from generic industry backtests
+
+Financial validation data is not like non-financial data such as image data or
+social-media text data. Those datasets typically contain many exchangeable
+samples from a stable distribution, where random train/test splits and offline
+accuracy metrics estimate generalization to unseen samples. Financial markets
+contain one non-stationary, serially dependent realized path per instrument,
+with low signal-to-noise, regime shifts, adaptive participants, point-in-time
+and survivorship hazards, and labels that overlap across time. Execution costs,
+capacity, slippage, liquidity and live operational behavior are part of the
+result, not footnotes.
+
+That is why our gates are intentionally different from generic industry
+backtest gates. They require chronological splits with purge/embargo (never a
+random shuffle), pre-registered trials and multiple-testing/trial accounting,
+single pre-registered validation selection, and a single-use OOS window after
+full design freeze. They also require realistic next-bar fills and cost sweeps,
+risk limits and stress testing, forward paper trading on new data, live
+small-capital incubation, and Gate 5 continuing production monitoring with a
+kill switch and demotion path. A headline Sharpe from a reused holdout, a
+best-of-many parameter search without trial disclosure, or a single historical
+backtest is not decision-grade evidence here; a backtest pass is not a
+permanent certificate because alpha can decay and operations can fail.
+
+See [Validation gates](../governance/validation-gates.md#why-financial-validation-differs-from-non-financial-data-and-industry-backtest-gates),
+[Data policy](../governance/data-policy.md#4-data-split-calibration-validation-out-of-sample)
+and [Decision 0015](decisions/0015-financial-validation-vs-nonfinancial-and-industry-backtests.md).
 
 ## Single-symbol engine
 
@@ -61,8 +110,11 @@ Beta/alpha are computed only when the aligned benchmark variance is positive.
 - `slippage_sweep()` — reruns the same strategy at `0, 5, 10, 25 bps`.
 - `run_evidence()` — returns in-sample report, OOS report and OOS sweep.
 
-The split is positional, not calendar-based. The sweep changes only costs; it
-must not be used to choose parameters on the reporting window.
+The split is positional, not calendar-based (time-ordered), and currently
+two-way (`in_sample` / `out_of_sample`) for backward compatibility. The sweep
+changes only costs; it must not be used to choose parameters on the reporting
+window. New formal designs use the calibration / validation / out-of-sample
+partition rules in [Data policy](../governance/data-policy.md).
 
 ## Portfolio engine
 
@@ -168,12 +220,13 @@ Risk thresholds are declared in the pipeline registry
 (`risk_limits`), not invented by the backtest engine. For a formal OOS result
 record, against the approved limits:
 
-- **Daily VaR:** one-day historical VaR at the registered confidence (default
-  95%) and lookback (default 252 trading days), as a percentage of the approved
-  capital budget.
-- **Rolling drawdown:** peak-to-trough loss over a rolling 21-trading-day window,
-  plus the maximum evaluation-window/since-inception drawdown so a prior loss is
-  not hidden by the rolling window.
+- **Daily tail risk:** the registered measure — one-day historical VaR or
+  expected shortfall (CVaR) at the registered confidence and lookback (for
+  example 99% expected shortfall over 504 trading days) — as a percentage of the
+  approved capital budget. If fixed at Gate 1, use the frozen threshold.
+- **Drawdown:** the registered fixed max-drawdown cap and/or rolling
+  21-trading-day drawdown, plus the maximum evaluation-window/since-inception
+  drawdown so a prior loss is not hidden by the rolling window.
 - **Exposure:** maximum gross exposure and single-security/issuer concentration
   against the registered caps.
 - **Sortino and Sharpe:** report both as downside/total-risk performance
@@ -192,17 +245,19 @@ calculation, records the event and sends the alert manually. See
 ## Recommended workflow
 
 1. Register the pipeline's allocation policy/tolerance (or inherit the 70/10/20 default, ±5pp band and `ETF_universe` scope) and get its risk budget/limits approved.
-2. Stage security-selection, model, data/cost and benchmark design in `research/`; run only exploratory IS diagnostics and reserve OOS.
-3. In backtest Stage 2A, log IS-only calibration trials, select a robust candidate and record the full-design freeze.
-4. Run Stage 2B validation (`--mode strategy1-validate` / evidence) on untouched OOS with frozen rules; record VaR, rolling drawdown, exposures and any breaches/alerts.
-5. Inspect OOS and slippage results. Do not tune afterward; changed designs require a fresh holdout.
-6. Run paper trading only after Gate 2, using the same frozen design and recording forward risk events/alert delivery.
-7. Reconcile journal, parity and manual risk-breach dispositions before considering a later gate.
+2. Stage security-selection, model, data/cost and benchmark design in `research/`; record the data-policy source/cleaning/normalization/split manifests and assignment IDs; run only exploratory calibration diagnostics and reserve validation/OOS.
+3. In backtest Stage 2A, log calibration-partition trials, run the single pre-registered validation selection pass, then select a robust candidate and record the full-design freeze.
+4. Run Stage 2B validation (`--mode strategy1-validate` / evidence) once on untouched OOS after full design freeze; record consumption timestamp, the registered daily tail-risk measure, drawdown, exposures and any breaches/alerts. OOS is Gate 2 evidence only.
+5. Inspect OOS and slippage results. Do not tune afterward; changed designs require a fresh holdout. Gate 2 does not directly deploy to product.
+6. Run forward paper trading only after Gate 2, using new forward data, the same frozen design and recording forward risk events/alert delivery.
+7. Reconcile journal, parity and manual risk-breach dispositions before considering Gate 4 live approval; configure live monitoring/kill switch before scaling and pass Gate 5 continuing production review.
 
 See [Runbook](runbook.md).
 
 ## Related
 
 - [Strategies](strategies.md)
+- [Data policy](../governance/data-policy.md)
+- [Quantitative Researcher Checklist](../governance/quant-researcher-checklist.md)
 - [Testing](testing.md)
 - [MTF RSI Pullback profile](profiles/mtf-rsi-pullback.md)

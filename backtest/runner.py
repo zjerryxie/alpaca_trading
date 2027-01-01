@@ -14,6 +14,11 @@ from typing import Any
 
 import pandas as pd
 
+from backtest.buy_with_stop_loss import (
+    BuyWithStopLossConfig,
+    format_buy_with_stop_loss_report,
+    run_buy_with_stop_loss,
+)
 from backtest.engine import BacktestEngine
 from backtest.evidence import run_evidence as compute_evidence
 from backtest.portfolio_engine import PortfolioBacktestEngine
@@ -327,3 +332,19 @@ def run_strategy1_workflow(cfg: Strategy1Config, mode: str, *, use_cache: bool =
     if mode == "research":
         return _strategy1_research_output(cfg, use_cache)
     raise ValueError(f"Unsupported strategy_1 mode: {mode!r}")
+
+
+# --------------------------------------------------------------------------- #
+# buy_with_stop_loss: volatility-scaled trailing stop-limit backtest
+# --------------------------------------------------------------------------- #
+def run_buy_with_stop_loss_workflow(
+    cfg: BuyWithStopLossConfig, *, use_cache: bool = False
+) -> RunOutput:
+    """Run the exploratory buy-with-stop-loss backtest and wrap its report."""
+    result = run_buy_with_stop_loss(cfg, use_cache=use_cache)
+    body = format_buy_with_stop_loss_report(result, cfg)
+    return RunOutput(
+        title=f"Backtest — buy_with_stop_loss {cfg.symbol}",
+        body=body,
+        payload=result,
+    )

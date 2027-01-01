@@ -28,6 +28,9 @@ logs/
 reports/
 *.log
 
+# Local upstream research checkout (not vendored into this repo)
+research/TradingAgents/
+
 # IDE / OS
 .DS_Store
 .vscode/

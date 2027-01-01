@@ -1,8 +1,8 @@
 # Shared Investment Universes
 
 Status: canonical  
-Last reviewed: 2026-12-26  
-Source files: `core/universes/__init__.py`, `core/universes/ETF_universe.json`, `paper_trading/cli.py`, `backtest/cli.py`, `research/strategies/mtf_rsi_pullback/cli.py`
+Last reviewed: 2026-12-29  
+Source files: `core/universes/__init__.py`, `core/universes/ETF_universe.json`, `core/universes/Stock_universe.json`, `paper_trading/cli.py`, `backtest/cli.py`, `research/strategies/mtf_rsi_pullback/cli.py`, `governance/strategies/strategy_universe.json`
 
 ## Summary
 
@@ -14,8 +14,27 @@ legacy research scope as an explicit override.
 
 `ETF_universe.json` is the default shared universe (32 US ETFs). It is the
 default investment universe for paper/backtest symbol scope and for pipeline
-registration when `scope.universe` is omitted. A universe can list a `name`,
+registration when `scope.universe` is omitted. `Stock_universe.json` is a
+shared single-stock research universe (currently `MU` — Micron Technology) used
+by the exploratory `buy_with_stop_loss` pipeline. A universe can list a `name`,
 `description`, `count`, `symbols` and optional `constituents` metadata.
+
+## Security universe vs strategy universe
+
+There are two complementary scope layers:
+
+- **Security universe** (`core/universes/*.json`) — which symbols may be used by
+  research, backtest and paper processes. `ETF_universe` is the default.
+- **Strategy universe** (`governance/strategies/strategy_universe.json`) — which
+  numbered strategy families (currently `#1`) a registered pipeline may select via
+  `strategy_families`. It is a governance taxonomy/focus control, not a symbol
+  list. Only registered families are accepted by
+  `python -m governance.pipeline_registry validate`; see
+  [Strategy universe policy](../governance/strategy-universe.md).
+
+Both are single sources of truth: do not copy symbol lists or family IDs into
+block-local files. Validation rejects unregistered strategy families and missing
+or malformed security universe definitions.
 
 ## Loader behavior
 
@@ -64,6 +83,9 @@ python -m backtest.cli --mode strategy1-validate --universe ETF_universe --symbo
   universe or explicit `--symbols`; no scope uses the default `ETF_universe`.
 - `strategy1` modes validate the single `--symbol` against `--universe` or the
   default `ETF_universe`.
+- `buy-with-stop-loss` validates the single `--symbol` against `Stock_universe`
+  (default) and fetches the `SPY` benchmark separately; see
+  [Buy-with-stop-loss profile](profiles/buy-with-stop-loss.md).
 - Reports record the effective universe when a universe (explicit or default) is
   used.
 
@@ -93,4 +115,6 @@ python -m research.strategies.hybrid_sma_rsi.cli --universe ETF_universe --symbo
    and block integration.
 4. Update this doc or the strategy doc if the scope change is material.
 
-Do not copy a universe into `research/`, `paper_trading/` or `backtest/`.
+Do not copy a universe into `research/`, `paper_trading/` or `backtest/`. For
+strategy family changes, use the separate procedure in
+[Strategy universe policy](../governance/strategy-universe.md).

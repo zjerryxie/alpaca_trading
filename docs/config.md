@@ -1,8 +1,8 @@
 # Config
 
 Status: canonical  
-Last reviewed: 2026-12-25  
-Source files: `core/config.py`, `backtest/cli.py`, `paper_trading/cli.py`, `.gitignore`, `.clineignore`
+Last reviewed: 2026-12-28  
+Source files: `core/config.py`, `backtest/cli.py`, `paper_trading/cli.py`, `integrations/config.py`, `.gitignore`, `.clineignore`
 
 ## Summary
 
@@ -10,8 +10,8 @@ All account-level settings come from environment variables, normally loaded
 from a gitignored `.env`. `core/config.py` contains no credentials. `TradingConfig`
 is frozen, and `settings` is the module-level instance used across the project.
 
-There is no tracked `.env.example` in the current working tree. Create `.env`
-locally with your own paper keys; never commit it.
+`.env.example` lists placeholder variable names only. Create `.env` locally with
+your own paper keys and local integration settings; never commit it.
 
 ## Environment variables
 
@@ -41,6 +41,29 @@ locally with your own paper keys; never commit it.
 - `oos_split_ratio` is outside `(0, 1)`;
 - journal path is empty;
 - paper is false without the exact live phrase.
+
+## Integration variables
+
+`integrations/config.py` reads its own variables; they do not affect trading
+gates or broker behavior. Credentials for MySQL and the web app can also be
+resolved at runtime from the web server's `private/` files over SSH, so only SSH
+access needs to be configured locally. See [integrations](integrations.md) for
+the full table.
+
+| Variable | Default | Meaning |
+|---|---:|---|
+| `PA_SSH_HOST` | `ssh.pythonanywhere.com` | SSH host for deploy/tunnel |
+| `PA_SSH_PORT` | `22` | SSH port |
+| `PA_SSH_USER` | `zxie24` | SSH user |
+| `PA_SSH_PASSWORD` | `""` | SSH password (prefer `PA_PASS_FILE`) |
+| `PA_PASS_FILE` | `~/VC-Project/.pa_pass` | Local SSH password file |
+| `WEB_APP_ROOT` | `/home/zxie24/web2py/applications/redwood` | web2py app path |
+| `WEB_WSGI_FILE` | `/var/www/www_redwood-capital_net_wsgi.py` | WSGI file touched to reload |
+| `WEB_BASE_URL` | `https://www.redwood-capital.net` | Site base URL |
+| `WEB_BASIC_USER` / `WEB_BASIC_PASS` | server `private/console_auth.txt` | Optional web auth override |
+| `MYSQL_URI` | server `private/db_uri.txt` | Optional MySQL URI override |
+| `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_DATABASE` | server URI / `3306` / `zxie24$redwood` | Optional MySQL overrides |
+| `MYSQL_USE_SSH_TUNNEL` | `true` | Tunnel MySQL through SSH |
 
 `is_live_allowed()` is true only when:
 
@@ -86,5 +109,6 @@ constructing the paper broker validates config and requires `.env`.
 
 - [Execution safety](execution-safety.md)
 - [Order journal and reconciliation](order-journal.md)
+- [MySQL and web publishing integration](integrations.md)
 - [Runbook](runbook.md)
 - [Decision: paper-first](decisions/0001-paper-first.md)

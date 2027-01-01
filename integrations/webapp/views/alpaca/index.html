@@ -1,0 +1,113 @@
+{{extend 'layout.html'}}
+{{include 'console/_nav.html'}}
+<div class="card console">
+  <h2>Alpaca Paper Trading <small style="font-weight:400;color:#666">read-only mirror of the local workspace</small></h2>
+  <p style="font-size:.9em;color:#555">
+    Database <code>{{=db_target or '(none)'}}</code>
+    {{if synced_at:}} · last published {{=synced_at}}{{pass}}
+    {{if not db_ready:}} · database unavailable{{pass}}
+  </p>
+  <p style="font-size:.88em;color:#7a3b00;background:#fff6e5;border:1px solid #f0d7a8;border-radius:8px;padding:.55rem .7rem">
+    This page is a read-only projection: it shows local research/paper reports, order journal entries and pipeline gates.
+    It cannot place, change or cancel orders, and it never contacts a broker.
+  </p>
+  {{if db_error:}}
+  <p style="color:#a00"><strong>DB error:</strong> {{=db_error}}</p>
+  {{pass}}
+
+  {{if snapshot:}}
+  {{summary = snapshot.get('summary') or dict()}}
+  {{env = snapshot.get('environment') or dict()}}
+  {{s1 = env.get('strategy_1') or dict()}}
+  <div style="display:flex;flex-wrap:wrap;gap:.6rem;margin:.8rem 0">
+    <div style="flex:1 1 120px;background:#f7f8f3;border:1px solid #e2e4d8;border-radius:8px;padding:.55rem .7rem">
+      <div style="font-size:.78em;color:#666">Reports</div><strong>{{=summary.get('reports', len(reports))}}</strong></div>
+    <div style="flex:1 1 120px;background:#f7f8f3;border:1px solid #e2e4d8;border-radius:8px;padding:.55rem .7rem">
+      <div style="font-size:.78em;color:#666">Orders journalled</div><strong>{{=summary.get('orders', len(orders))}}</strong></div>
+    <div style="flex:1 1 120px;background:#f7f8f3;border:1px solid #e2e4d8;border-radius:8px;padding:.55rem .7rem">
+      <div style="font-size:.78em;color:#666">Pipelines</div><strong>{{=summary.get('pipelines', len(pipelines))}}</strong></div>
+    <div style="flex:1 1 120px;background:#f7f8f3;border:1px solid #e2e4d8;border-radius:8px;padding:.55rem .7rem">
+      <div style="font-size:.78em;color:#666">Universe symbols</div><strong>{{=summary.get('universe_symbols', 0)}}</strong></div>
+    <div style="flex:1 1 120px;background:#f7f8f3;border:1px solid #e2e4d8;border-radius:8px;padding:.55rem .7rem">
+      <div style="font-size:.78em;color:#666">Paper default</div><strong>{{='yes' if env.get('paper_default') else 'NO'}}</strong></div>
+  </div>
+  <p style="font-size:.86em;color:#555">
+    Snapshot generated <code>{{=snapshot.get('generated_at', '-')}}</code>.
+    Frozen strategy_1: {{=s1.get('symbol', '-')}} SMA {{=s1.get('fast_window', '-')}}/{{=s1.get('slow_window', '-')}},
+    order cap ${{=env.get('max_order_dollar_value', '-')}}, position cap ${{=env.get('max_position_dollar_value', '-')}}.
+  </p>
+  {{pass}}
+
+  <h3>Pipeline registry · {{=len(pipelines)}}</h3>
+  {{if pipelines:}}
+  <table>
+    <thead><tr><th>Pipeline</th><th>Lifecycle</th><th>Stage</th><th>Stages</th><th>Risk limits</th><th>Open issues</th><th>Next step</th></tr></thead>
+    <tbody>
+    {{for r in pipelines:}}
+      <tr>
+        <td><strong>{{=r.get('name') or r.get('pipeline_id')}}</strong><br><small style="color:#777">{{=r.get('pipeline_id')}} · updated {{=r.get('pipeline_updated_at') or '-'}}</small></td>
+        <td>{{=r.get('lifecycle_status') or '-'}}</td>
+        <td>{{=r.get('current_stage') or '-'}}</td>
+        <td style="font-size:.85em">{{=r.get('stages_summary') or '-'}}</td>
+        <td style="font-size:.85em">{{=r.get('risk_limits_status') or '-'}}</td>
+        <td style="text-align:right">{{=r.get('open_issues', 0)}}</td>
+        <td style="font-size:.88em">{{=r.get('next_step') or ''}}</td>
+      </tr>
+    {{pass}}
+    </tbody>
+  </table>
+  {{else:}}
+  <p style="color:#666">No pipeline snapshots published yet.</p>
+  {{pass}}
+
+  <h3>Reports · latest {{=len(reports)}}</h3>
+  {{if reports:}}
+  {{for r in reports:}}
+    <details style="margin:.45rem 0;border:1px solid #e2e4d8;border-radius:8px;padding:.5rem .7rem">
+      <summary style="cursor:pointer">
+        <strong>{{=r.get('title') or r.get('name')}}</strong>
+        <span style="font-size:.82em;color:#666"> · {{=r.get('kind')}} · {{=r.get('generated_at') or ''}}</span>
+      </summary>
+      <pre style="white-space:pre-wrap;font-size:.82em;line-height:1.4">{{=r.get('body_preview') or '(no markdown body)'}}{{if r.get('body_truncated'):}}
+
+... (truncated on page; full report is in MySQL){{pass}}</pre>
+    </details>
+  {{pass}}
+  {{else:}}
+  <p style="color:#666">No reports found under <code>reports/paper_trading/</code> or <code>reports/backtest/</code> yet.</p>
+  {{pass}}
+
+  <h3>Order journal · latest {{=len(orders)}}</h3>
+  {{if orders:}}
+  <table>
+    <thead><tr><th>Client order ID</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Limit</th><th>Status</th><th>Filled</th><th>Avg fill</th><th>Updated</th></tr></thead>
+    <tbody>
+    {{for r in orders:}}
+      <tr>
+        <td><code style="font-size:.8em">{{=r.get('client_order_id')}}</code></td>
+        <td>{{=r.get('symbol')}}</td>
+        <td>{{=(r.get('side') or '').upper()}}</td>
+        <td style="text-align:right">{{=r.get('qty')}}</td>
+        <td style="text-align:right">{{=('$%.2f' % r['limit_price']) if r.get('limit_price') is not None else '-'}}</td>
+        <td>{{=r.get('status')}}</td>
+        <td style="text-align:right">{{=r.get('filled_qty')}}</td>
+        <td style="text-align:right">{{=('$%.2f' % r['filled_avg_price']) if r.get('filled_avg_price') is not None else '-'}}</td>
+        <td style="font-size:.8em">{{=r.get('journal_updated_at') or r.get('submitted_at') or ''}}</td>
+      </tr>
+    {{pass}}
+    </tbody>
+  </table>
+  {{else:}}
+  <p style="color:#666">No journalled orders yet (this is normal for a paper workspace with no submissions).</p>
+  {{pass}}
+
+  {{if snapshot:}}
+  {{uni = snapshot.get('universe') or dict()}}
+  {{if uni:}}
+  <h3>Universe · {{=uni.get('name', '')}} ({{=uni.get('count', 0)}})</h3>
+  <p style="font-size:.85em;color:#333">{{=', '.join(uni.get('symbols') or [])}}</p>
+  {{pass}}
+  {{pass}}
+
+  <p style="margin-top:1rem"><a href="{{=URL('alpaca','data')}}">JSON snapshot</a> · <a href="{{=URL('alpaca','health')}}">health</a> · <a href="{{=URL('console','index')}}">&larr; Console</a></p>
+</div>

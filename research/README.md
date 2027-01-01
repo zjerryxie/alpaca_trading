@@ -8,10 +8,23 @@ backtest evidence path until it is promoted through the gates below.
 
 - `ideas/` — strategy hypotheses, data-source proposals, execution architecture
   notes and feasibility studies, including the 2026-12-25 streaming/VectorBT
-  proposal.
+  proposal, the QuantConnect LEAN review, the TradingAgents LLM-research review
+  (`ideas/tradingagents-review.md` — research-only, not adopted) and the
+  tranched / delta-hedged trailing-stop and volatility-premium proposal
+  (`ideas/tranched-trailing-stop-call-option.md`); its Delta-stop MOC prototype
+  lives in `strategies/delta_stop_moc.py` with the binary/Delta diagnostic
+  comparison in `strategies/compare_delta_stops.py` (exploratory, not
+  paper/live).
 - `strategies/` — experimental strategy prototypes kept for review
   (`adaptive_trading`, `hybrid_sma_rsi`, `mtf_rsi_pullback`). Their CLIs are
-  exploratory only and must not be treated as production runners.
+  exploratory only and must not be treated as production runners. The
+  standalone TECL/TQQQ two-tranche adjustable-stop prototype is
+  `strategies/two_tranche_adjustable_stop.py` (see
+  [`docs/profiles/two-tranche-adjustable-stop-2026-12-31.md`](../docs/profiles/two-tranche-adjustable-stop-2026-12-31.md)).
+- `TradingAgents/` — local upstream checkout (v1.0.4, gitignored) for the
+  isolated LLM research probe reviewed in `ideas/tradingagents-review.md`.
+  Research-only; not a dependency, runner, broker or execution path. See the
+  review's “Local test checkout” section for build/run commands.
 - New data and scope proposals that are not yet justified or tested belong in
   `ideas/` until promoted.
 
@@ -19,17 +32,35 @@ Shared investment universes (including `ETF_universe.json`) live in
 `core/universes/` and are used by all three blocks. Research proposes changes
 there, not in a research-local copy.
 
+## Researcher role focus
+
+All research follows the [strategy universe](../governance/strategy-universe.md),
+[data policy](../governance/data-policy.md) and
+[validation gates](../governance/validation-gates.md).
+
+**Quantitative researcher / strategist** work additionally follows the
+[Quantitative Researcher Checklist](../governance/quant-researcher-checklist.md):
+factor/signal identification and data hygiene, single-factor IC/ICIR/decay,
+factor selection and matrix construction, portfolio simulation/costs/OOS, and
+performance attribution/MCTR/implementation shortfall. That checklist applies
+only to quantitative research — **not macro/discretionary or other
+researchers** — and its starting references do not replace formal promotion
+thresholds. Macro/event-driven research has its own focus but still follows the
+shared strategy universe, data policy, assignments and stage gates.
+
 ## Promotion path
 
 Stage gates and metrics are defined in `governance/validation-gates.md`.
 
 1. **Idea / research** — define the question, security-selection rule, model,
-   data/cost assumptions and IS-only diagnostics. No scheduled process/order
-   path. The registered allocation policy/tolerance band and approved risk budget
-   are inherited (defaults unless overridden: 70% stock / 10% bond / 20% cash,
-   ±5pp band, `ETF_universe` scope); Gate 1 requires a documented
-   design/calibration protocol and reserved, untouched OOS window (not final
-   calibrated parameters).
+   data/cost assumptions, data-policy assignment record and IS-only diagnostics.
+   Quantitative researcher work also records the
+   [Quantitative Researcher Checklist](../governance/quant-researcher-checklist.md)
+   assessment with pre-registered thresholds. No scheduled process/order path.
+   The registered allocation policy/tolerance band and approved risk budget are
+   inherited (defaults unless overridden: 70% stock / 10% bond / 20% cash, ±5pp
+   band, `ETF_universe` scope); Gate 1 requires a documented design/calibration
+   protocol and reserved, untouched OOS window (not final calibrated parameters).
 2. **Backtest block** — after Gate 1, calibrate parameters on IS only and log
    every trial; freeze the full design, then measure on untouched OOS without a
    tuning loop. Gate 2 requires OOS metrics, benchmark/slippage and risk-limit

@@ -1,0 +1,398 @@
+{
+  "name": "Data_policy",
+  "schema_version": 2,
+  "status": "canonical",
+  "updated_at": "2027-01-01",
+  "description": "Repository-wide data lifecycle policy: collect from an approved source, clean, normalize, split chronologically into calibration/validation/out-of-sample partitions, assign each partition to allowed stages and gates, back up raw and split artifacts, and store them in approved locations with MySQL scope rules.",
+  "scope": {
+    "applies_to": [
+      "research",
+      "backtest",
+      "paper_trading",
+      "integrations"
+    ],
+    "principles": [
+      "Every dataset must be reproducible from a recorded source manifest and must preserve a raw immutable snapshot.",
+      "No data pipeline may silently mix feeds, adjustments, timezones or timeframes; record provenance at every stage.",
+      "Splits are chronological and pre-registered; out-of-sample data is opened only once after the full design is frozen.",
+      "No credentials, account identifiers, client identities or secrets may appear in datasets, manifests, backups or MySQL rows.",
+      "MySQL writes are limited to approved schemas/tables; never modify existing console_* tables or the legacy zxie24$Trading database.",
+      "Policy compliance is required for new formal research/backtest/paper work; it does not weaken broker, caps, limit-only or stage-gate rules."
+    ]
+  },
+  "stage_order": [
+    "collection",
+    "cleaning",
+    "normalization",
+    "split",
+    "backup",
+    "storage"
+  ],
+  "stages": [
+    {
+      "id": "collection",
+      "number": 1,
+      "name": "Data collection (data source)",
+      "purpose": "Acquire raw data from an approved, documented source and record a reproducible manifest before any transformation.",
+      "required_controls": [
+        "Use an approved source only. Alpaca IEX is the default root market-data feed with Adjustment.SPLIT and 1Day default timeframe; SIP, delayed SIP, macro/event feeds or other vendors require recorded entitlement and explicit approval.",
+        "Record provider, feed, adjustment, timeframe, symbols, requested start/end in UTC, retrieved_at UTC, row counts and source API/client version in a dataset manifest.",
+        "Respect availability and point-in-time rules: hold back incomplete/forming bars (root downloader holds back 16 minutes; 4H profiles drop the forming bar) and never use a bar before its public availability time.",
+        "Record whether data is point-in-time and survivorship-safe; do not label IEX/Yahoo/free-vendor history as PIT if it is not.",
+        "Keep API keys and account identifiers out of data files and manifests; credentials live only in local .env or server private files.",
+        "Preserve raw fetched data as an immutable snapshot before cleaning or normalization."
+      ],
+      "outputs": [
+        "raw immutable snapshot",
+        "dataset manifest with source and entitlement metadata",
+        "retrieval log with UTC timestamp and row counts"
+      ]
+    },
+    {
+      "id": "cleaning",
+      "number": 2,
+      "name": "Data cleaning",
+      "purpose": "Remove or flag invalid, duplicate, incomplete and corrupted records deterministically while preserving an auditable cleaning log.",
+      "required_controls": [
+        "Validate schema, timestamp ordering, duplicate timestamps, OHLCV ranges, volume sanity, missing bars and timezone consistency.",
+        "Drop forming/incomplete bars explicitly; do not silently forward-fill, backfill or interpolate prices without a recorded rule and justification.",
+        "Handle corporate actions only through the declared adjustment method; avoid mixing adjusted and unadjusted series in one evaluation.",
+        "Record row counts before/after and every rejected, deduplicated or repaired record in a cleaning log; cleaning must be re-runnable from the raw snapshot.",
+        "Do not silently delete symbols or dates; document missingness and any survivorship/liquidity screen before any split."
+      ],
+      "outputs": [
+        "cleaned dataset",
+        "cleaning log with row counts and rejection reasons"
+      ]
+    },
+    {
+      "id": "normalization",
+      "number": 3,
+      "name": "Data normalization",
+      "purpose": "Convert cleaned data into one deterministic, documented schema so every block reads the same representation.",
+      "required_controls": [
+        "Use UTC timestamps, ascending sorted order, uppercase symbols and de-duplicated indexes; never mix local timezones across blocks.",
+        "Standardize column names, data types, units and bar-start timestamp semantics; keep feed, adjustment and timeframe metadata attached.",
+        "Version the normalized schema and record it in the dataset manifest; normalizing must be deterministic and reproducible from the cleaned snapshot.",
+        "Use the shared security universe in core/universes/ for symbol scope; do not create block-local symbol sets.",
+        "Keep derived features separate from normalized raw bars and ensure they use only information available at each decision timestamp."
+      ],
+      "outputs": [
+        "normalized dataset with versioned schema",
+        "normalization manifest"
+      ]
+    },
+    {
+      "id": "split",
+      "number": 4,
+      "name": "Data split",
+      "purpose": "Partition normalized data chronologically into calibration, validation and untouched out-of-sample data before model fitting.",
+      "required_controls": [
+        "Split by time (or by date for panels) in chronological order; never randomly shuffle time-series observations across boundaries.",
+        "Create a split manifest recording exact UTC start/end dates, row counts, ratios, row-count/hash and embargo/gap rules before any analysis.",
+        "Keep calibration, validation and out-of-sample partitions disjoint; include an embargo/purge gap where labels or holding horizons overlap the boundary.",
+        "Use calibration data to fit parameters, validation data only for pre-registered model selection/early stopping/walk-forward validation, and out-of-sample data only once for the final frozen evaluation.",
+        "Reserve the out-of-sample partition before looking at it; after any parameter/model/allocation change following OOS inspection, discard that holdout and reserve a fresh untouched one.",
+        "Walk-forward folds must be pre-registered; each fold trains on earlier calibration data, selects on a predeclared validation scheme, and evaluates on its later untouched test segment. The current two-way split_oos helper is legacy-compatible; new formal designs must include the validation partition or a documented nested-fold equivalent."
+      ],
+      "outputs": [
+        "calibration dataset",
+        "validation dataset",
+        "out-of-sample dataset",
+        "split manifest and OOS seal record"
+      ]
+    },
+    {
+      "id": "backup",
+      "number": 5,
+      "name": "Data backup",
+      "purpose": "Protect raw snapshots, cleaning/normalization manifests and split manifests from loss or accidental overwrite before storage and processing.",
+      "required_controls": [
+        "Back up raw snapshots and split manifests before storage writes or transformations overwrite working cache; keep backups versioned/immutable.",
+        "Store backups outside the only working copy; record backup location, timestamp UTC, row counts and checksum in the manifest.",
+        "Verify restore from backup periodically or before a formal OOS run; a failed backup/restore blocks formal evidence.",
+        "Keep backups free of credentials, account identifiers, client data and secrets; ignore backup data files in git.",
+        "For MySQL reporting/storage state, ensure a documented database export/backup exists before destructive schema changes or data migrations."
+      ],
+      "outputs": [
+        "versioned raw and split backups",
+        "backup manifest with checksums and restore verification"
+      ]
+    },
+    {
+      "id": "storage",
+      "number": 6,
+      "name": "Data storage (MySQL and other targets)",
+      "purpose": "Persist datasets and manifests in approved storage targets with clear roles, access controls and idempotent writes.",
+      "required_controls": [
+        "Local Parquet cache under data/ (and isolated profile/research cache paths) is a derived working cache, not the only durable copy; it is gitignored.",
+        "MySQL zxie24$redwood is the approved reporting mirror: integrations/ writes only alpaca_report, alpaca_order, alpaca_pipeline and alpaca_snapshot and never modifies console_* or legacy zxie24$Trading.",
+        "Future MySQL market-data/factor tables (for example the quant-workflow blueprint) are not implemented yet; they require an approved schema, idempotent migrations, least-privilege access and integration helpers before use.",
+        "Record storage target, table/path, dataset id, schema version, row count and checksum in the manifest; writes must be idempotent/upsert-safe.",
+        "Never store secrets, account identifiers, client identities or raw credentials in MySQL, Parquet or backups; use runtime-resolved credentials only."
+      ],
+      "outputs": [
+        "approved storage location and schema version",
+        "storage manifest with dataset id and checksum",
+        "idempotent load/upsert record"
+      ]
+    }
+  ],
+  "splits": [
+    {
+      "id": "calibration",
+      "name": "Calibration data",
+      "aliases": [
+        "training",
+        "in_sample",
+        "IS",
+        "calibration"
+      ],
+      "purpose": "Fit model parameters and run pre-registered in-sample diagnostics.",
+      "allowed_use": [
+        "parameter trials within the pre-registered objective and search ranges",
+        "in-sample diagnostics and model fitting",
+        "feature/indicator warmup within the declared protocol"
+      ],
+      "prohibited_use": [
+        "final out-of-sample performance claims",
+        "tuning after viewing validation or out-of-sample results",
+        "presenting calibration metrics as Gate 2 evidence"
+      ]
+    },
+    {
+      "id": "validation",
+      "name": "Validation data",
+      "aliases": [
+        "validation",
+        "model_selection",
+        "walk_forward_validation"
+      ],
+      "purpose": "Select among pre-registered model/parameter candidates, early stopping and regime robustness checks without touching the final holdout.",
+      "allowed_use": [
+        "model/candidate selection among pre-registered options",
+        "early stopping and predeclared walk-forward validation",
+        "checking stability before freezing the design"
+      ],
+      "prohibited_use": [
+        "final performance reporting or Gate 2 evidence",
+        "repeated reuse as an out-of-sample test",
+        "tuning after viewing out-of-sample results"
+      ]
+    },
+    {
+      "id": "out_of_sample",
+      "name": "Out-of-sample data",
+      "aliases": [
+        "OOS",
+        "test",
+        "holdout",
+        "out_of_sample"
+      ],
+      "purpose": "Measure the fully frozen design once on unseen data for formal Gate 2 evidence.",
+      "allowed_use": [
+        "single frozen evaluation of the pre-registered holdout",
+        "reporting OOS metrics, risk-limit assessment and benchmark comparison"
+      ],
+      "prohibited_use": [
+        "parameter/model/feature/allocation tuning",
+        "model selection or early stopping",
+        "repeated evaluation before a design change (which requires a fresh holdout)"
+      ]
+    }
+  ],
+  "split_rules": [
+    "The three partitions must be created before fitting and recorded in a split manifest with dates, row counts and hashes.",
+    "If a strategy cannot use a separate validation partition, record validation as not_used with justification and keep calibration/out-of-sample disjoint; formal pipelines should use the three-way split.",
+    "Calibration, validation and out-of-sample rows/dates must not overlap; purge/embargo spans overlapping label or holding horizons.",
+    "After OOS inspection, any change to parameters, model form, features, universe, allocation or cost assumptions contaminates that holdout and requires a fresh one.",
+    "Existing two-way split runs remain labeled legacy evidence and are not silently relabelled as three-way or new OOS evidence."
+  ],
+  "approved_sources": [
+    {
+      "id": "alpaca_iex",
+      "provider": "Alpaca",
+      "feed": "IEX",
+      "adjustment": "split",
+      "timeframes": [
+        "1Min",
+        "5Min",
+        "15Min",
+        "1Hour",
+        "1Day"
+      ],
+      "status": "approved_default",
+      "notes": "Default root market-data source used by core/data.py. Free IEX history is not point-in-time survivorship-free; hold back forming bars by 16 minutes when end is not supplied."
+    },
+    {
+      "id": "alpaca_sip",
+      "provider": "Alpaca",
+      "feed": "SIP or delayed_sip",
+      "adjustment": "all or declared method",
+      "timeframes": [
+        "1Min",
+        "5Min",
+        "15Min",
+        "1Hour",
+        "4Hour",
+        "1Day"
+      ],
+      "status": "approved_with_entitlement",
+      "notes": "Used by the isolated MTF profile when the subscription/entitlement permits; confirm SIP access and adjustment method before trusting scans or evidence."
+    },
+    {
+      "id": "external_macro_event",
+      "provider": "declared vendor or official release",
+      "feed": "point-in-time macro/event release",
+      "adjustment": "not applicable",
+      "timeframes": [
+        "event timestamp",
+        "daily"
+      ],
+      "status": "requires_approval",
+      "notes": "Event-driven/macro pipelines must record the exact source, release timestamp, vintage/revision handling and entitlement before Gate 1."
+    }
+  ],
+  "storage_targets": [
+    {
+      "id": "local_parquet_cache",
+      "name": "Local Parquet cache",
+      "role": "derived working cache under data/ and isolated profile research paths; gitignored",
+      "status": "implemented",
+      "notes": "Reproducible cache, not a substitute for immutable raw backups."
+    },
+    {
+      "id": "mysql_redwood_alpaca_mirror",
+      "name": "MySQL zxie24$redwood alpaca_* mirror",
+      "role": "reporting snapshot mirror (alpaca_report, alpaca_order, alpaca_pipeline, alpaca_snapshot) via integrations/",
+      "status": "implemented",
+      "notes": "Write only through integrations helpers; never touch console_* tables or legacy zxie24$Trading."
+    },
+    {
+      "id": "mysql_market_data_future",
+      "name": "MySQL market-data/factor tables",
+      "role": "proposed durable market-data/factor/run store from the quant-workflow blueprint",
+      "status": "future_not_implemented",
+      "notes": "Requires approved schema, migrations, backup/restore plan and least-privilege credentials before implementation."
+    }
+  ],
+  "backup_rules": [
+    "Raw snapshots and split manifests are backed up before overwriting working cache or loading into storage.",
+    "Backups include UTC timestamp, row counts, checksum and restore verification status.",
+    "Backup media is separate from the only working copy and never contains secrets or client/account identifiers.",
+    "Backup/restore failure blocks formal OOS/paper evidence and destructive MySQL schema changes."
+  ],
+  "security_rules": [
+    "No secrets, credentials, API keys, SSH passwords, database URIs, account identifiers or client data in datasets, manifests, backups, logs or MySQL rows.",
+    "Write scope in MySQL is fail-closed: only approved alpaca_* reporting tables now; market-data tables require explicit approval and migration review.",
+    "Least-privilege access and runtime credential resolution only; never commit local .env or server private files.",
+    "No client identities or client reports in this personal repository.",
+    "MySQL reporting writes are limited to alpaca_* tables in zxie24$redwood; never modify console_* tables or the legacy zxie24$Trading database."
+  ],
+  "assignment_rules": [
+    "A data-usage assignment binds each partition to allowed stages, purpose, reuse rule, freeze precondition and gate evidence role.",
+    "Every historical split partition (calibration, validation, out_of_sample) and the operational partitions (forward_paper, live_production) must have at least one assignment.",
+    "Calibration and validation partitions cannot be used as Gate 2 out-of-sample evidence; only out_of_sample may feed Gate 2 performance and risk approval.",
+    "Validation data is used for one pre-registered model-selection pass per design; it must not be used for parameter fitting and is frozen after selection.",
+    "Out-of-sample data is opened exactly once after the full design is frozen; any design change after viewing it contaminates the partition and requires a fresh untouched out-of-sample partition.",
+    "Out-of-sample success supports Gate 2 only; product/live deployment requires the forward paper stage (Gate 3, using new forward data), explicit live approval (Gate 4 small-capital incubation) and continuing Gate 5 production monitoring using live production data."
+  ],
+  "assignments": [
+    {
+      "id": "calibration_fit",
+      "partition": "calibration",
+      "name": "Calibration fitting and in-sample diagnostics",
+      "assigned_stages": [
+        "research",
+        "backtest.calibration"
+      ],
+      "role": "Fit model parameters and run pre-registered in-sample diagnostics.",
+      "reuse": "repeatable_within_preregistered_trials",
+      "requires_frozen_design": false,
+      "preconditions": [
+        "Gate 1 design and split manifest approved",
+        "Calibration, validation and out-of-sample partitions are disjoint"
+      ],
+      "supports_gate": "pre-Gate 2 calibration record",
+      "may_feed_gate2_evidence": false,
+      "post_use_action": "Log every trial's parameters, data slice, code/config version, metrics and report path; calibration results are not Gate 2 out-of-sample evidence."
+    },
+    {
+      "id": "validation_selection",
+      "partition": "validation",
+      "name": "Frozen validation and model selection",
+      "assigned_stages": [
+        "backtest.calibration"
+      ],
+      "role": "Select among pre-registered model/parameter candidates and early stopping using validation data only.",
+      "reuse": "single_preregistered_selection_pass_then_freeze",
+      "requires_frozen_design": false,
+      "preconditions": [
+        "Calibration trials complete",
+        "Candidate list and selection rule pre-registered",
+        "Validation partition not used for parameter fitting"
+      ],
+      "supports_gate": "pre-Gate 2 selection record",
+      "may_feed_gate2_evidence": false,
+      "post_use_action": "Freeze the full design (parameters, universe, model, costs and allocation) and record the decision; do not reopen validation for tuning. If tuning occurs after validation inspection, treat validation as contaminated and record a fresh validation partition."
+    },
+    {
+      "id": "out_of_sample_final",
+      "partition": "out_of_sample",
+      "name": "Final frozen out-of-sample evaluation",
+      "assigned_stages": [
+        "backtest.oos_validation"
+      ],
+      "role": "Measure the fully frozen design once for Gate 2 performance, risk and benchmark evidence.",
+      "reuse": "single_use_after_full_design_freeze",
+      "requires_frozen_design": true,
+      "preconditions": [
+        "Full design frozen including parameters, universe, model, costs and allocation",
+        "Calibration and validation closed and recorded",
+        "Out-of-sample split manifest hash recorded"
+      ],
+      "supports_gate": "Gate 2",
+      "may_feed_gate2_evidence": true,
+      "post_use_action": "Record out-of-sample consumption timestamp, report paths, metrics and risk events; no tuning after inspection. Any design change contaminates this partition and requires a fresh untouched out-of-sample partition."
+    },
+    {
+      "id": "forward_paper",
+      "partition": "forward_paper",
+      "name": "Forward paper execution data",
+      "assigned_stages": [
+        "paper"
+      ],
+      "role": "Run forward paper execution, parity, operational safety and risk-limit monitoring with new forward data.",
+      "reuse": "continuous_until_design_change",
+      "requires_frozen_design": true,
+      "preconditions": [
+        "Gate 2 passed with untouched out-of-sample evidence",
+        "Paper configuration matches the frozen design"
+      ],
+      "supports_gate": "Gate 3",
+      "may_feed_gate2_evidence": false,
+      "post_use_action": "Record paper reports, journal reconciliation, parity and risk events; any rule or parameter change restarts the paper clock from zero."
+    },
+    {
+      "id": "live_production",
+      "partition": "live_production",
+      "name": "Live production incubation data",
+      "assigned_stages": [
+        "live",
+        "live_production"
+      ],
+      "role": "Run small-capital live incubation (Gate 4) and continue Gate 5 production monitoring under the configured kill switch and demotion path.",
+      "reuse": "until_scale_or_revert",
+      "requires_frozen_design": true,
+      "preconditions": [
+        "Gate 3 passed with duration, metrics, >90% parity and reconciled journal",
+        "Explicit live approval decision record",
+        "ALPACA_PAPER=false and ALPACA_ALLOW_LIVE=I_UNDERSTAND_LIVE_TRADING deliberately set",
+        "Configured live_monitoring and kill switch before Gate 4 scaling/Gate 5"
+      ],
+      "supports_gate": "Gate 4; Gate 5 production monitoring",
+      "may_feed_gate2_evidence": false,
+      "post_use_action": "Record live execution, slippage/parity, drawdown/VaR, alpha-decay/ops events and risk review; Gate 4 scaling and Gate 5 continue/scale-down/demote decisions require explicit decision records."
+    }
+  ]
+}

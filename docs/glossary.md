@@ -130,12 +130,21 @@ actual weight, deviation, allowed band, alert message, alert delivery outcome an
 manual-review state. It does not trigger an automatic rebalance.
 
 **Risk budget / risk limits** — Owner-approved per-pipeline configuration:
-capital budget, daily VaR limit, rolling drawdown limit and exposure limits.
-Missing approval blocks new gates and formal OOS/paper evaluation.
+capital budget (and optional per-symbol sleeves), daily tail-risk limit,
+drawdown limit(s) and exposure limits. Missing approval blocks new gates and
+formal OOS/paper evaluation.
 
 **Daily VaR limit** — Maximum one-trading-day loss at a documented confidence
 (default 95%, historical, 252-trading-day lookback), expressed as a percentage
 of the approved capital budget.
+
+**Expected shortfall (CVaR / conditional VaR) limit** — Average one-trading-day
+loss in the tail beyond the confidence threshold (for example 99% over a
+504-trading-day lookback), stored in the registry's `daily_var` block with
+`measure: expected_shortfall`; may be fixed at Gate 1.
+
+**Fixed max drawdown limit** — Optional fixed peak-to-trough loss cap as a
+percentage of allocated capital and/or USD per sleeve, with scope and basis.
 
 **Rolling drawdown limit** — Maximum peak-to-trough loss over a rolling
 21-trading-day window, expressed as a percentage of the approved capital budget;

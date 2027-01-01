@@ -1,0 +1,15 @@
+{
+  "name": "Stock_universe",
+  "description": "Personal single-stock research universe (current scope: MU — Micron Technology)",
+  "saved_at": "2026-12-29",
+  "count": 1,
+  "symbols": [
+    "MU"
+  ],
+  "constituents": [
+    {
+      "ticker": "MU",
+      "company_name": "Micron Technology, Inc."
+    }
+  ]
+}

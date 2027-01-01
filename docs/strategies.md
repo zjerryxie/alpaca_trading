@@ -1,8 +1,8 @@
 # Strategies
 
 Status: canonical  
-Last reviewed: 2026-12-22  
-Source files: `core/contracts.py`, `core/strategies/ma_crossover.py`, `core/strategies/portfolio.py`, `research/strategies/mtf_rsi_pullback/strategy.py`
+Last reviewed: 2026-12-29  
+Source files: `core/contracts.py`, `core/strategies/ma_crossover.py`, `core/strategies/portfolio.py`, `research/strategies/mtf_rsi_pullback/strategy.py`, `governance/strategies/strategy_universe.json`
 
 ## Summary
 
@@ -97,6 +97,46 @@ enhancement roadmap are in the
 [run record](profiles/adaptive-trading-run-2026-12-22.md) and
 [profile doc](profiles/adaptive-trading.md).
 
+## Strategy universe
+
+Before a strategy can become a pipeline it must map to one or more registered
+strategy families in the focused
+[strategy universe](../governance/strategy-universe.md)
+(`governance/strategies/strategy_universe.json`). That catalogue is the
+strategy-side counterpart of the shared security universe: only families listed
+there may be referenced by `strategy_families` in
+`governance/pipelines/registry.json`.
+
+Registered families by strategy number:
+
+| No. | Family ID |
+|---|---|
+| #1 | `two_tranche_adjustable_stop` |
+
+High-frequency trading (`high_frequency`) and market making (`market_making`)
+are explicitly excluded for the current Alpaca paper stack. Pipeline
+registration must select from this numbered universe. The catalogue's `fit`
+flags guide feasibility but do not approve or promote a strategy; the normal
+stage gates still apply.
+
+```bash
+python -m governance.strategy_universe list
+python -m governance.strategy_universe show '#1'
+python -m governance.pipeline_registry validate
+```
+
+## Quantitative researcher focus
+
+Quantitative researcher/strategist work follows the
+[Quantitative Researcher Checklist](../governance/quant-researcher-checklist.md):
+data hygiene and PIT alignment, single-factor IC/ICIR/decay, collinearity/PCA and
+quantile/regime checks, net-of-cost portfolio simulation and single-use OOS
+freeze, then attribution/MCTR/implementation-shortfall review. The checklist
+applies only to quantitative research, **not macro/discretionary or other
+researchers**, and its starting references are not automatic promotion gates.
+All roles still follow the strategy universe, data policy, assignments and
+[validation gates](../governance/validation-gates.md).
+
 ## Research rule
 
 Do not tune parameters on the same data used to report performance. Freeze the
@@ -109,4 +149,6 @@ See [Backtest and evidence](backtest-evidence.md).
 
 - [Architecture](architecture.md)
 - [Backtest and evidence](backtest-evidence.md)
+- [Strategy universe policy](../governance/strategy-universe.md)
+- [Quantitative Researcher Checklist](../governance/quant-researcher-checklist.md)
 - [Decision: portable strategy contract](decisions/0003-portable-strategy-contract.md)

@@ -1,0 +1,67 @@
+{
+  "name": "Strategy_universe",
+  "schema_version": 1,
+  "status": "canonical",
+  "updated_at": "2027-01-01",
+  "description": "Focused taxonomy of investment strategy families approved for research and pipeline registration in this workspace. Analogous to the security universe in core/universes/: a strategy family must be listed here before a pipeline may reference it.",
+  "policy": {
+    "registration_rule": "Every pipeline in governance/pipelines/registry.json must declare at least one strategy_families entry, and every entry must match a family id in this catalogue. Unlisted families are rejected by validation.",
+    "focus_rule": "This is a deliberately narrow focus set, not a menu of every known trading approach. New families require owner approval, a definition, data/execution feasibility notes and matching tests/docs before use.",
+    "promotion_rule": "Registration in this universe is taxonomy only. It does not approve a strategy, allocation, risk budget, gate pass or execution; research -> backtest -> paper -> live still applies.",
+    "llm_rule": "LLM/agent output (for example TradingAgents research notes) is exploratory research input, not a registered strategy family or a source of automatic signals."
+  },
+  "families": [
+    {
+      "id": "two_tranche_adjustable_stop",
+      "number": 1,
+      "name": "Two-tranche adjustable stop",
+      "aliases": [
+        "two tranche trailing stop",
+        "two-tier trailing stop",
+        "OCA profit taker plus trailing runner",
+        "adjustable trailing stop"
+      ],
+      "summary": "Long-only position split into two tranches: a fixed downside stop plus fixed profit target tranche, and a runner tranche that holds a fixed downside stop until a trigger price and then permanently converts to a trailing stop measured from the running high-water mark.",
+      "hypothesis": "Splitting a position between a bounded profit-taker and a trend-following trailing runner can capture asymmetric upside while capping drawdown and avoiding full give-back of gains after a trigger.",
+      "signal_examples": [
+        "two-tranche entry with fixed downside stops and shared profit trigger",
+        "tranche A OCA profit-taker limit plus fixed stop-loss",
+        "tranche B fixed stop converting to trailing stop after trigger",
+        "conservative intrabar stop-first conflict resolution and gap-through fills"
+      ],
+      "typical_horizon": "days to months (intrabar protection on daily bars)",
+      "direction": "long/flat only; no shorting",
+      "data_requirements": [
+        "split-adjusted daily OHLC bars for the selected leveraged ETFs",
+        "cash distribution ex-dates and amounts for total-return accounting",
+        "pre-registered 2020 COVID crash and 2022 bear stress windows and history"
+      ],
+      "execution_requirements": [
+        "signal/target-weight contract only; broker execution stays in paper_trading/",
+        "limit-only/stop-limit order lifecycle with resting GTC protection and no market orders",
+        "explicit modeling of gap-through stop fills, slippage, ex-distribution gaps and leveraged-ETF financing/decay"
+      ],
+      "evidence_focus": [
+        "stop-first intrabar conflict handling and gap/stop slippage",
+        "ex-distribution gap and total-return treatment",
+        "volatility decay and financing assumptions for 3x leveraged ETFs",
+        "untouched out-of-sample and walk-forward stability",
+        "parameter-sweep trial accounting and multiple-testing disclosure"
+      ],
+      "fit": "conditional",
+      "fit_notes": "Current focused TECL/TQQQ research family. It is conditional because the instruments are 3x leveraged/high-volatility ETFs: Gate 1/2 require pre-registered 2020 COVID and 2022 bear stress, gap/stop slippage, ex-distribution gap handling and volatility-decay/financing modeling. The current paper adapter does not yet implement the resting stop/trailing order lifecycle, so research remains staging only."
+    }
+  ],
+  "excluded": [
+    {
+      "id": "high_frequency",
+      "name": "High-frequency trading & latency arbitrage",
+      "reason": "Not viable for this workspace: Alpaca paper order path, limit-only/capped orders, IEX/daily bars and no co-location or low-latency market-data infrastructure. Keep out of the registered strategy universe; revisit only with a separate execution venue, data and risk approval."
+    },
+    {
+      "id": "market_making",
+      "name": "Market making / inventory provision",
+      "reason": "Requires real-time quote management, inventory/hedging infrastructure and execution privileges not present in this personal Alpaca paper repository; not registered."
+    }
+  ]
+}

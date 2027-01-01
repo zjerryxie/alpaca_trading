@@ -39,7 +39,9 @@ Every stage ends with a measurement and an explicit go/no-go gate before the
 next stage starts. Each strategy pipeline is registered in the central
 repository at [`governance/pipelines/registry.json`](governance/pipelines/registry.json)
 with its stage, lifecycle status (`active`, `on_hold`, `blocked`, `completed`,
-`retired`), allocation policy/tolerance, risk budget, security/model design,
+`retired`), selected strategy families (`#1` `two_tranche_adjustable_stop`) from the focused
+[`governance/strategies/strategy_universe.json`](governance/strategies/strategy_universe.json)
+catalogue, allocation policy/tolerance, risk budget, security/model design,
 calibration/OOS substages, performance and breach/alert decision trail. Omitted
 registration fields inherit the defaults: 70% stock / 10% bond / 20% cash, a
 ±5pp allocation band and the `ETF_universe` investment universe. Weights
@@ -48,9 +50,19 @@ alerts for manual review; they do not trigger an automatic rebalance, and a
 scheduled rebalance review is not implemented yet. See
 [`governance/README.md`](governance/README.md),
 [`governance/validation-gates.md`](governance/validation-gates.md) and
-[`governance/pipelines.md`](governance/pipelines.md) for the metrics (Sharpe,
-max drawdown, profit factor, execution parity, uptime), report artifacts,
-pipeline status and decision rules.
+[`governance/pipelines.md`](governance/pipelines.md),
+[`governance/strategy-universe.md`](governance/strategy-universe.md) and
+[`governance/data-policy.md`](governance/data-policy.md) /
+[`governance/data/policy.json`](governance/data/policy.json) and the
+[Quantitative Researcher Checklist](governance/quant-researcher-checklist.md)
+for the metrics (Sharpe, max drawdown, profit factor, execution parity, uptime),
+quantitative-researcher focus, report artifacts, strategy family taxonomy, data
+lifecycle (collection → cleaning →
+normalization → split into calibration/validation/out-of-sample → data-usage
+assignment → backup → storage), pipeline status and decision rules. The data
+assignment chain is calibration fitting → one validation selection pass →
+single-use out-of-sample (Gate 2 only) → forward paper data (Gate 3) → live
+production data (Gate 4 incubation and Gate 5 production monitoring).
 
 ## What is here
 
@@ -63,7 +75,7 @@ pipeline status and decision rules.
 | Equal-weight / momentum portfolios + rebalancer | `core/strategies/portfolio.py` |
 | strategy_1 frozen config | `core/strategy_1_config.py` |
 | Shared universe loader + `ETF_universe.json` | `core/universes/` |
-| Repo-wide governance policy, validation gates and pipeline registry | `governance/` |
+| Repo-wide governance policy, validation gates, strategy universe, data policy and pipeline registry | `governance/` |
 | Report writer (Markdown + JSON) | `core/reporting.py` |
 | Paper execution process CLI | `paper_trading/cli.py` |
 | Paper runner + reports | `paper_trading/runner.py` |
@@ -76,6 +88,7 @@ pipeline status and decision rules.
 | Multi-symbol portfolio backtest | `backtest/portfolio_engine.py` |
 | OOS split, slippage sweep, evidence | `backtest/evidence.py` |
 | Research staging (ideas/prototypes) | `research/` |
+| MySQL + read-only web reporting mirror | `integrations/` |
 | AI knowledge base | `docs/index.md` |
 | Architecture PDF | `docs/Alpaca_End_to_End_Trading_Workflow_v2.pdf` |
 | Adaptive trading review PDF | `docs/latex/adaptive_trading_review.pdf` |
@@ -86,7 +99,7 @@ pipeline status and decision rules.
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-# create .env with your PAPER keys (no tracked .env.example exists)
+# copy .env.example -> .env and fill PAPER keys; never commit .env
 
 # Block 2 — historical backtests (reports under reports/backtest/)
 python -m backtest.cli --mode sma --symbols AAPL MSFT SPY
@@ -94,6 +107,7 @@ python -m backtest.cli --mode evidence --symbols AAPL MSFT --oos-ratio 0.3 --ben
 python -m backtest.cli --mode portfolio --symbols AAPL MSFT NVDA --lookback 126 --top-n 2 --rebalance-every 5
 python -m backtest.cli --mode portfolio --universe ETF_universe --lookback 126 --top-n 3
 python -m backtest.cli --mode strategy1-validate --symbol XLK --folds 5
+python -m backtest.cli --mode buy-with-stop-loss --symbol MU --universe Stock_universe --start 2026-07-29 --end 2026-11-09 --capital 100000
 
 # Block 1 — forward paper execution (reports under reports/paper_trading/)
 python -m paper_trading.cli --strategy strategy_1 --symbol XLK --dollars 1000
@@ -101,6 +115,10 @@ python -m paper_trading.cli --strategy sma --symbols AAPL MSFT SPY --dollars 100
 python -m paper_trading.cli --strategy sma --symbols AAPL --compare-ibkr ibkr_fills.csv
 
 # Block 3 — staging only (no production runner). Read research/README.md.
+
+# Reporting mirror — MySQL + read-only web page (see docs/integrations.md)
+python -m integrations.cli check
+python -m integrations.cli publish
 ```
 
 Paper is the default. Set `ALPACA_PAPER=false` **and** `ALPACA_ALLOW_LIVE=I_UNDERSTAND_LIVE_TRADING`
@@ -127,9 +145,31 @@ broker is constructed. Paper processes validate config at startup.
 - `research/` is staging only. Do not wire research ideas directly into
   `paper_trading/` or bypass the backtest evidence gate.
 - Universe scope lives once in `core/universes/` and is shared by paper trading,
-  backtest and research; do not create per-block copies.
-- Stage order is enforced by `governance/`: research → backtest → paper → live,
-  each ending in a measured go/no-go gate.
+  backtest and research; do not create per-block copies. Strategy families live
+  once in `governance/strategies/strategy_universe.json`; only registered families
+  may be referenced by pipelines.
+- Stage order is enforced by `governance/`: research → backtest → paper → live → live_production,
+  each ending in a measured go/no-go gate. Gate 5 is continuing live-production
+  monitoring with a kill switch and scale-down/demotion path. The gates are
+  intentionally stricter than generic industry backtests because financial
+  data is a non-stationary, serially dependent, adaptive path (not i.i.d.
+  image/text data): chronological splits with purge/embargo replace random
+  splits, validation is bounded, OOS is single-use, and trial
+  accounting/multiple-testing, realistic costs/risk, forward paper and live
+  monitoring are required. See `governance/validation-gates.md`.
+- `integrations/` is a reporting mirror only: it writes `alpaca_*` rows to MySQL
+  and serves a read-only web view; it never places orders or calls a broker and
+  never touches `console_*` or legacy `zxie24$Trading` tables.
+- Data follows `governance/data-policy.md`: collection (approved source) →
+  cleaning → normalization → split (calibration/validation/out-of-sample) →
+  data-usage assignment → backup → storage (local cache or MySQL reporting
+  mirror). Formal research and backtests must record source, split and
+  assignment manifests before fitting and must not touch out-of-sample data for
+  selection. Validation is one pre-registered selection pass; out-of-sample is
+  single-use Gate 2 evidence only. Forward paper data (Gate 3) and live
+  production data (Gate 4 incubation and Gate 5 monitoring) follow the stage
+  gates; OOS does not directly approve
+  product deployment.
 
 ## Execution safety
 
@@ -180,6 +220,9 @@ Existing caps plus:
 - `BENCHMARK_SYMBOL` (default `SPY`).
 - `CASH_BUFFER_WEIGHT` (default `0.05`).
 - `OOS_SPLIT_RATIO` (default `0.3`).
+- Integration credentials/SSH settings (`PA_*`, `WEB_*`, `MYSQL_*`) are
+  documented in [docs/config.md](docs/config.md) and
+  [docs/integrations.md](docs/integrations.md). Never commit or print secrets.
 
 ## Relationship to myInvestment
 

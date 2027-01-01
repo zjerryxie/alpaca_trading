@@ -37,6 +37,16 @@ def test_shared_etf_universe_is_available_in_core():
     assert {"XLK", "TECL", "QQQ", "SPY"}.issubset(symbols)
 
 
+def test_shared_stock_universe_is_available_for_stop_loss_scope():
+    assert "Stock_universe" in available_universes()
+    universe = load_universe("Stock_universe")
+    assert universe.name == "Stock_universe"
+    assert "MU" in universe.symbols
+    assert ensure_symbol_in_universe("mu", "Stock_universe") == "MU"
+    with pytest.raises(UniverseError, match="not in shared universe"):
+        ensure_symbol_in_universe("XLK", "Stock_universe")
+
+
 def test_universe_loader_validates_names_and_files():
     with pytest.raises(UniverseError, match="Invalid universe name"):
         load_universe("../ETF_universe")

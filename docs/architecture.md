@@ -1,8 +1,8 @@
 # Architecture
 
 Status: canonical  
-Last reviewed: 2026-12-26  
-Source files: `governance/`, `core/`, `paper_trading/`, `backtest/`, `research/`
+Last reviewed: 2026-12-28  
+Source files: `governance/`, `governance/strategies/strategy_universe.json`, `governance/data/policy.json`, `core/`, `paper_trading/`, `backtest/`, `research/`, `integrations/`
 
 ## Summary
 
@@ -15,7 +15,8 @@ library, all governed by the top-level `governance/` policy:
 | 2. Backtest | `backtest/` | Historical, executable | Run backtests/evidence/walk-forward, write performance reports | Submit orders |
 | 3. Research | `research/` | Staging, **not running** | Ideas, prototypes, new data/scope proposals | Be scheduled or wired into operational runners |
 | Shared core | `core/` | Library | Config, data, contracts, shared universe scope, promoted strategies, reporting | Submit orders directly |
-| Governance | `governance/` | Policy / gates / registry | Repo-wide stage order, promotion gates, metrics, pipeline registry and decision criteria | Execute trades or weaken safety rules |
+| Reporting mirror | `integrations/` | Read/publish | Build snapshots, write `alpaca_*` rows to MySQL, deploy/serve a read-only web view | Place/modify orders, call a broker, or touch `console_*` / legacy `zxie24$Trading` |
+| Governance | `governance/` | Policy / gates / registry | Repo-wide stage order, promotion gates, metrics, focused strategy universe, data policy, pipeline registry and decision criteria | Execute trades or weaken safety rules |
 
 Strategies emit intents; broker adapters execute them. The same strategy
 contract can later be ported to `myInvestment` with a different adapter.
@@ -27,9 +28,15 @@ governance/
   README.md              repo-wide policy and stage-gate workflow
   validation-gates.md    stage metrics, thresholds, parity and decision trail
   pipelines.md           central pipeline repository policy, allocation bands and risk budgets
+  strategy-universe.md   focused numbered strategy family taxonomy and registration rule
+  strategies/strategy_universe.json  canonical strategy family catalogue
+  data-policy.md         data lifecycle (collect/clean/normalize/split/backup/store) and split contract
+  data/policy.json       canonical machine-readable data policy
   allocations/policies.json  strategic allocation targets and declared tactical ranges
   pipelines/registry.json  registered pipelines, allocation/risk approval, stage performance, issues, decisions
   pipeline_registry.py   loader, validator and CLI for the registry
+  strategy_universe.py   loader, validator and CLI for the strategy universe
+  data_policy.py         loader, validator and CLI for the data policy
 
 core/
   config.py              env/caps/paper-live gate
@@ -61,6 +68,15 @@ research/
   README.md              staging rules and promotion path
   ideas/                 feasibility studies (e.g. streaming/VectorBT, adaptive v2)
   strategies/            experimental prototypes (not production runners)
+
+integrations/
+  config.py              env + server-private credential resolution, MySQL URI parser
+  remote.py              SSH/SFTP with timestamped backups
+  snapshot.py            local reports/journal/registry -> JSON snapshot
+  mysql_store.py         alpaca_* DDL, SSH-tunnel connection, upserts
+  publish.py             web2py deploy, HTTP push, live verification
+  cli.py                 python -m integrations.cli
+  webapp/                deployed web2py model/controller/view (redwood app)
 ```
 
 ## Data flows
@@ -103,11 +119,38 @@ Research has no production entrypoint and is not scheduled. Promotion requires
 freezing a design, running historical evidence in `backtest/`, and only then
 adding a paper integration in `paper_trading/`.
 
+All blocks use the same data lifecycle from
+[Data policy](../governance/data-policy.md): approved source collection →
+cleaning → normalization → chronological split (calibration / validation /
+out-of-sample) → data-usage assignment (partition → allowed stage/reuse/gate) →
+backup → approved storage (local cache or MySQL reporting mirror). Calibration
+supports fitting/IS diagnostics, validation is one pre-registered selection pass
+per design, out-of-sample is single-use after full design freeze and supports
+Gate 2 only, forward paper data supports Gate 3, and live production data
+supports Gate 4 incubation and Gate 5 ongoing production monitoring. The policy
+is metadata and review control; no ingestion/migration
+engine is implemented by it.
+
+### Reporting mirror (not a trading block)
+
+```text
+reports/*, logs/**/*.jsonl, governance/pipelines/registry.json,
+core/universes/ETF_universe.json -> integrations/snapshot.py
+  -> MySQL zxie24$redwood (alpaca_report/order/pipeline/snapshot) via SSH tunnel
+  -> redwood web2py /alpaca/index, /alpaca/data, /alpaca/health (read-only)
+```
+
+`integrations/` only mirrors artifacts. It never imports the broker or places
+orders, and the web endpoints are read-only except for the Basic-Auth-only
+snapshot push. See [MySQL and web publishing integration](integrations.md).
+
 ## Governance and promotion
 
 Block numbers describe runtime responsibility, not promotion order. Strategy
-promotion order is `research → backtest → paper → live` as defined in
-`governance/validation-gates.md`; each stage ends with a measured go/no-go gate.
+promotion order is `research → backtest → paper → live → live_production` as
+defined in `governance/validation-gates.md`; each stage ends with a measured
+go/no-go gate, with Gate 5 continuing production monitoring, kill switch and
+demotion requirements.
 Governance policy does not execute trades and never relaxes the broker boundary.
 
 ### Allocation and risk policy layer
@@ -115,8 +158,8 @@ Governance policy does not execute trades and never relaxes the broker boundary.
 `governance/allocations/policies.json` defines strategic target weights and
 optional tactical ranges. Each registered pipeline selects one policy, a
 per-asset tolerance band in percentage points and an approval state, plus an
-owner-approved risk budget (capital budget, daily VaR, rolling 21-trading-day
-drawdown and exposure limits). Registry defaults apply when a pipeline omits
+owner-approved risk budget (capital budget, daily tail risk (VaR or expected
+shortfall), drawdown and exposure limits). Registry defaults apply when a pipeline omits
 these fields: 70% stock/equity, 10% bond/fixed income, 20% cash, a ±5pp band and
 the `ETF_universe` scope. Explicit pipeline values override them. Those records
 are policy metadata, not strategy parameters; changing them requires approval and
@@ -136,6 +179,9 @@ and backtest accept `--universe <Name>` (or explicit `--symbols`), research
 prototypes can use the same universe as their scan/validation scope, and
 single-symbol workflows validate against it when `--universe` is supplied.
 Universe files are not duplicated per block. See [Shared universes](universes.md).
+Strategy family scope is governed separately by the numbered strategy universe in
+`governance/strategies/strategy_universe.json` (see
+[Strategy universe policy](../governance/strategy-universe.md)).
 
 ## Broker boundary
 
@@ -170,6 +216,8 @@ decision-grade result belongs in `myInvestment` with the IBKR data/cost model.
 - Keep universe scope shared in `core/universes/`, not copied per block.
 - Follow `governance/validation-gates.md` when promoting a strategy between stages.
 - Keep data, strategy, backtest and execution modules separate.
+- `integrations/` and the web2py mirror stay reporting-only: no broker calls,
+  no order placement, no writes outside `alpaca_*` mirror tables.
 
 ## Verification
 

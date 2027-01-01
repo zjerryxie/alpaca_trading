@@ -20,3 +20,5 @@ reports/
 *.log
 .git/
 .vscode/
+research/TradingAgents/node_modules/
+research/TradingAgents/dist/

@@ -1,6 +1,6 @@
 # 0008 Pipeline allocation tolerance bands and risk budgets
 
-Status: accepted  
+Status: accepted; risk-measure scope amended by decision 0017  
 Date: 2026-12-26  
 Source files: `governance/pipelines.md`, `governance/validation-gates.md`,
 `governance/pipeline_registry.py`, `governance/pipelines/registry.json`,
@@ -31,7 +31,9 @@ Sortino ratio is a reported downside-risk performance metric, not a standalone
 loss limit in registry schema v2. Sharpe and Sortino are reported together when
 data supports them; an owner may later add a pre-registered minimum quality
 threshold for either ratio as a separate gate criterion, but it is not a
-stop/alert threshold now. Expected shortfall/CVaR is also deferred.
+stop/alert threshold now. Expected shortfall/CVaR was deferred in this record
+and is now supported through `daily_var.measure: expected_shortfall` by
+decision 0017.
 
 Reaching a registered risk limit (observed value at or beyond the threshold)
 requires a risk event with the metric, threshold, observed value, timestamp,
