@@ -11,6 +11,8 @@ from research import vwma_monitor
 from research.strategies.vwma_volume_breakdown import (
     ACTION_EXIT_ALERT,
     ACTION_HOLD,
+    ACTION_OVERBOUGHT_TRIM_ALERT,
+    ACTION_OVERSOLD_HOLD_WATCH_BOUNCE,
     ACTION_WATCH_TIGHTEN_STOP,
     TIER_CONFIRMED_BREAKDOWN,
     TIER_EARLY_WARNING,
@@ -36,10 +38,10 @@ def _daily_bars(
     index = pd.date_range(
         f"2026-01-02 {time}", periods=len(closes), freq="B", tz=TZ
     )
-    # Default high/low keep typical price above close so Session VWAP is
-    # above close on a single-bar session.
+    # Default realistic intrabar range keeps typical price above close so
+    # Session VWAP is above close on a single-bar session.
     if lows is None:
-        lows = [value + 0.2 for value in closes]
+        lows = [value - 0.5 for value in closes]
     if highs is None:
         highs = [value + 1.0 for value in closes]
     return pd.DataFrame(
@@ -55,10 +57,33 @@ def _daily_bars(
 
 
 def _breakdown_bars() -> pd.DataFrame:
-    # The final bar follows the alert so the exit overlay can fill at the next
-    # bar open after the confirmed alert.
-    closes = [100.0] * 17 + [99.5, 99.0, 98.0, 96.0, 94.0, 92.0, 90.0, 89.5]
-    volumes = [100.0] * 23 + [200.0, 100.0]
+    # A brief rally followed by a controlled decline leaves KDJ above the
+    # deep-oversold zone, then a high-volume bar confirms the Tier 2 exit.
+    closes = (
+        [100.0] * 20
+        + [101.0, 102.0]
+        + [101.75, 101.5, 101.25, 101.0, 100.75, 100.5, 100.25]
+        + [99.75, 99.75]
+    )
+    volumes = [100.0] * len(closes)
+    volumes[-3] = 200.0
+    return _daily_bars(closes, volumes)
+
+
+def _oversold_bounce_bars() -> pd.DataFrame:
+    closes = [100.0] * 20 + [
+        100.5, 101.0, 101.5, 102.0, 102.5, 103.0, 103.0,
+        102.5, 101.5, 100.5, 99.5, 98.5,
+    ]
+    volumes = [100.0] * len(closes)
+    volumes[-1] = 200.0
+    return _daily_bars(closes, volumes)
+
+
+def _overbought_trim_bars() -> pd.DataFrame:
+    closes = [100.0] * 20 + [100.0 + 2.0 * step for step in range(1, 10)] + [114.0]
+    volumes = [100.0] * len(closes)
+    volumes[-1] = 150.0
     return _daily_bars(closes, volumes)
 
 
@@ -81,6 +106,12 @@ def test_params_validate_windows_and_thresholds():
         ).validate()
     with pytest.raises(ValueError, match="HH:MM"):
         VWMABreakdownParams(moc_bar_start_et="4pm").validate()
+    with pytest.raises(ValueError, match="kdj_overbought_threshold"):
+        VWMABreakdownParams(kdj_overbought_threshold=100.0).validate()
+    with pytest.raises(ValueError, match="kdj_overbought_volume_min"):
+        VWMABreakdownParams(kdj_overbought_volume_min=0.0).validate()
+    with pytest.raises(ValueError, match="kdj_oversold_k_threshold"):
+        VWMABreakdownParams(kdj_oversold_k_threshold=0.0).validate()
 
 
 def test_corrected_bearish_stack_and_confirmed_breakdown_alert():
@@ -96,16 +127,27 @@ def test_corrected_bearish_stack_and_confirmed_breakdown_alert():
     assert alert_row["volume_ratio_tod"] >= params.volume_conviction_min
     assert alert_row["close"] < alert_row["session_vwap"]
     assert alert_row["close"] < alert_row["expma_fast"] < alert_row["expma_slow"]
+    assert bool(alert_row["kdj_death_cross"]) is True
+    assert bool(alert_row["kdj_deep_oversold"]) is False
+    assert alert_row["kdj_j"] < alert_row["kdj_k"] < alert_row["kdj_d"]
     assert alert_row["tier"] == TIER_CONFIRMED_BREAKDOWN
     assert alert_row["action"] == ACTION_EXIT_ALERT
+    assert alert_row["action"] == "TIER_2_CONFIRMED_EXIT_ALERT"
     assert bool(alert_row["alert"]) is True
 
     strategy = VWMAVolumeBreakdownStrategy(params)
     signals = strategy.generate_signals(_breakdown_bars())
     assert "signal" in signals
-    assert {"session_vwap", "expma_fast", "expma_slow", "expma_trend"} <= set(
-        signals.columns
-    )
+    assert {
+        "session_vwap",
+        "expma_fast",
+        "expma_slow",
+        "expma_trend",
+        "kdj_k",
+        "kdj_d",
+        "kdj_j",
+        "kdj_death_cross",
+    } <= set(signals.columns)
     assert set(signals["signal"].unique()).issubset({-1, 0})
     assert (signals["signal"] == -1).any()
     assert not (signals["signal"] == 1).any()
@@ -129,10 +171,11 @@ def test_confirmed_alert_requires_close_below_session_vwap():
     bars = _breakdown_bars()
     initial = compute_vwma_features(bars, VWMABreakdownParams(symbol="TEST"))
     alert_time = initial.index[initial["alert"]][-1]
+    alert_close = float(bars.loc[alert_time, "close"])
     # Make the alert session's typical price below its close while preserving
     # the bearish VWMA stack and volume spike.
-    bars.loc[alert_time, "high"] = 90.2
-    bars.loc[alert_time, "low"] = 80.0
+    bars.loc[alert_time, "high"] = alert_close + 0.2
+    bars.loc[alert_time, "low"] = alert_close - 0.5
     features = compute_vwma_features(bars, VWMABreakdownParams(symbol="TEST"))
     row = features.loc[alert_time]
     assert bool(row["bearish_stack"]) is True
@@ -148,7 +191,7 @@ def test_flat_or_mild_price_above_vwap_holds():
     bars = _daily_bars([100.0] * 24, [100.0] * 24)
     features = compute_vwma_features(bars, VWMABreakdownParams(symbol="TEST"))
     row = features.iloc[-1]
-    assert row["close"] == pytest.approx(row["session_vwap"] - 0.4)
+    assert row["close"] == pytest.approx(row["session_vwap"] - 1.0 / 6.0)
     assert row["tier"] == TIER_HOLD
     assert row["action"] == ACTION_HOLD
     assert not bool(row["alert"])
@@ -227,6 +270,58 @@ def test_time_of_day_volume_normalization_and_no_current_bar_lookahead():
     assert changed_last["volume_ratio_tod"] == pytest.approx(9.0)
 
 
+def test_kdj_9_3_3_uses_standard_smoothing():
+    bars = _breakdown_bars()
+    features = compute_vwma_features(bars, VWMABreakdownParams(symbol="TEST"))
+    low_9 = bars["low"].rolling(9, min_periods=9).min()
+    high_9 = bars["high"].rolling(9, min_periods=9).max()
+    denominator = (high_9 - low_9).replace(0.0, float("nan"))
+    rsv = ((bars["close"] - low_9) / denominator * 100.0).fillna(50.0)
+    expected_k = rsv.ewm(alpha=1.0 / 3.0, adjust=False).mean()
+    expected_d = expected_k.ewm(alpha=1.0 / 3.0, adjust=False).mean()
+    expected_j = 3.0 * expected_k - 2.0 * expected_d
+    assert (features["kdj_k"] - expected_k).abs().max() < 1e-9
+    assert (features["kdj_d"] - expected_d).abs().max() < 1e-9
+    assert (features["kdj_j"] - expected_j).abs().max() < 1e-9
+
+
+def test_overbought_kdj_turn_triggers_trim_alert():
+    params = VWMABreakdownParams(symbol="TEST")
+    features = compute_vwma_features(_overbought_trim_bars(), params)
+    row = features.iloc[-1]
+    assert row["kdj_j"] > params.kdj_overbought_threshold
+    assert row["kdj_j"] < row["kdj_k"]
+    assert row["close"] < row["expma_fast"]
+    assert row["volume_ratio_tod"] >= params.kdj_overbought_volume_min
+    assert bool(row["overbought_trim_alert"]) is True
+    assert row["tier"] == TIER_EARLY_WARNING
+    assert row["action"] == ACTION_OVERBOUGHT_TRIM_ALERT
+    assert row["action"] == "TIER_1_OVERBOUGHT_TRIM_ALERT"
+    assert not bool(row["alert"])
+
+
+def test_deep_oversold_kdj_suppresses_tier2_exit_alert():
+    params = VWMABreakdownParams(symbol="TEST")
+    features = compute_vwma_features(_oversold_bounce_bars(), params)
+    row = features.iloc[-1]
+    assert bool(row["bearish_stack"]) is True
+    assert bool(row["meaningful_gap"]) is True
+    assert bool(row["volume_conviction"]) is True
+    assert bool(row["below_session_vwap"]) is True
+    assert bool(row["kdj_death_cross"]) is True
+    assert bool(row["kdj_deep_oversold"]) is True
+    assert row["kdj_j"] < params.kdj_oversold_j_threshold
+    assert bool(row["oversold_bounce_watch"]) is True
+    assert row["tier"] == TIER_EARLY_WARNING
+    assert row["action"] == ACTION_OVERSOLD_HOLD_WATCH_BOUNCE
+    assert row["action"] == "OVERSOLD_HOLD_WATCH_BOUNCE"
+    assert not bool(row["alert"])
+
+    strategy = VWMAVolumeBreakdownStrategy(params)
+    signals = strategy.generate_signals(_oversold_bounce_bars())
+    assert not (signals["signal"] == -1).any()
+
+
 def test_closing_moc_bar_is_excluded_from_alerts_and_decision_requires_ready_bar():
     bars = _daily_bars(
         _breakdown_bars()["close"].tolist(),
@@ -245,12 +340,15 @@ def test_closing_moc_bar_is_excluded_from_alerts_and_decision_requires_ready_bar
 
 
 def test_atr_gap_fallback_is_optional_and_configurable():
-    # Small percentage gap (<0.25%) but large gap relative to ATR.
-    closes = [100.0] * 19 + [99.9, 99.8, 99.7, 99.6, 99.5, 99.4]
-    highs = [value + 0.3 for value in closes]
-    lows = [value - 0.1 for value in closes]
-    volumes = [100.0] * 22 + [200.0, 120.0, 200.0]
-    bars = _daily_bars(closes, volumes, highs=highs, lows=lows)
+    # Small percentage gap (<0.25%) but large gap relative to ATR, with KDJ
+    # death-cross confirmation and no deep-oversold suppression.
+    closes = (
+        [100.0] * 20
+        + [101.0, 102.0]
+        + [round(102.0 - 0.1 * step, 2) for step in range(1, 10)]
+    )
+    volumes = [100.0] * (len(closes) - 1) + [200.0]
+    bars = _daily_bars(closes, volumes)
 
     default_features = compute_vwma_features(
         bars, VWMABreakdownParams(symbol="TEST")
@@ -258,14 +356,18 @@ def test_atr_gap_fallback_is_optional_and_configurable():
     default_row = default_features.iloc[-1]
     assert default_row["vwma_gap_pct"] < 0.0025
     assert bool(default_row["meaningful_gap"]) is False
+    assert bool(default_row["alert"]) is False
 
     atr_features = compute_vwma_features(
         bars, VWMABreakdownParams(symbol="TEST", min_gap_atr_mult=0.15)
     )
     atr_row = atr_features.iloc[-1]
+    assert bool(atr_row["kdj_death_cross"]) is True
+    assert bool(atr_row["kdj_deep_oversold"]) is False
     assert atr_row["vwma_gap"] >= 0.15 * atr_row["atr"]
     assert bool(atr_row["meaningful_gap"]) is True
     assert atr_row["tier"] == TIER_CONFIRMED_BREAKDOWN
+    assert bool(atr_row["alert"]) is True
 
 
 def test_exit_overlay_backtest_uses_next_bar_open_after_alert():
@@ -341,13 +443,15 @@ def test_monitor_cli_reads_parquet_and_reports_action(tmp_path, capsys):
     assert payload[0]["action"] == ACTION_WATCH_TIGHTEN_STOP
     assert payload[0]["session_vwap"] is not None
     assert payload[0]["expma_fast"] is not None
+    assert payload[0]["kdj_k"] is not None
     assert payload[0]["alert"] is False
 
     assert vwma_monitor.main(["--symbol", "TEST", "--parquet", str(path)]) == 0
     text = capsys.readouterr().out
     assert "TEST" in text
-    assert "WATCH_TIGHTEN_STOP" in text
+    assert "TIER_1_WATCH_TIGHTEN_STOP" in text
     assert "session_vwap=" in text
+    assert "K=" in text
 
 
 def test_monitor_cli_reports_errors_for_unready_data(tmp_path, capsys):

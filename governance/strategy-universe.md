@@ -1,7 +1,7 @@
 # Strategy Universe
 
 Status: canonical  
-Last reviewed: 2027-01-01  
+Last reviewed: 2027-01-02  
 Source files: `governance/strategies/strategy_universe.json`, `governance/strategy_universe.py`, `governance/pipelines/registry.json`  
 Applies to: every pipeline registered in `governance/pipelines/registry.json`
 
@@ -34,7 +34,7 @@ adjustable-stop family; see
 |---|---|---|---|---|---|
 | **#1** | `two_tranche_adjustable_stop` | Two-tranche adjustable stop | Long/flat split position: Tranche A uses a fixed downside stop plus fixed profit target; Tranche B holds a fixed stop until a trigger, then permanently converts to a trailing stop from the running high-water mark | days to months (intrabar protection on daily bars) | **conditional** |
 | **#2** | `mean_reversion` | Mean reversion | Long-only/flat or portfolio counter-trend strategy that buys oversold declines and exits at a rolling mean; the initial pilot trades a single unleveraged SPY ETF with volatility-scaled bands and optional RSI confirmation | 2–10 trading days (daily bars) | **primary** |
-| **#3** | `vwma_volume_breakdown` | Time-of-day VWMA volume breakdown | Read-only exit-alert overlay for existing long positions: Session VWAP and EXPMA(5/10) provide an early warning, while VWMA(5/10/20) bearish stack, minimum downward gap and time-of-day-normalized volume conviction confirm a breakdown; closing-auction bars excluded | intraday 15-minute bars, exit alert only | **conditional** |
+| **#3** | `vwma_volume_breakdown` | Time-of-day VWMA volume breakdown | Read-only exit-alert overlay for existing long positions: Session VWAP, EXPMA(5/10) and KDJ(9,3,3) provide early warnings, overbought-trim alerts and deep-oversold suppression, while VWMA(5/10/20) bearish stack, KDJ death cross, minimum downward gap and time-of-day-normalized volume conviction confirm a breakdown; closing-auction bars excluded | intraday 15-minute bars, exit alert only | **conditional** |
 
 The JSON catalogue is canonical; it also records aliases, hypothesis, signal
 examples, data/execution requirements and evidence focus for the family.

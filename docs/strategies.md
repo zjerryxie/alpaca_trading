@@ -131,11 +131,14 @@ Registered research-stage pipelines:
 
 The `vwma_volume_breakdown` family is a read-only intraday exit-alert overlay
 for existing TECL/TQQQ long positions, not a broker or paper-trading runner. It
-uses Session VWAP and EXPMA(5/10) for an early warning, then VWMA(5/10/20),
-downward gap and time-of-day-normalized volume conviction to confirm a Tier 2
-breakdown alert; closing-auction bars are excluded and no entry rule is defined.
-See its [exploratory profile](profiles/vwma-volume-breakdown-2027-01-01.md) and
-[decision 0020](decisions/0020-update-vwma-monitor-with-session-vwap-and-expma.md).
+uses Session VWAP and EXPMA(5/10) for an early warning, KDJ(9,3,3) for
+overbought trim, deep-oversold suppression and death-cross confirmation, then
+VWMA(5/10/20), downward gap and time-of-day-normalized volume conviction to
+confirm a Tier 2 breakdown alert; closing-auction bars are excluded and no entry
+rule is defined. See its
+[exploratory profile](profiles/vwma-volume-breakdown-2027-01-01.md) and
+[decisions 0020](decisions/0020-update-vwma-monitor-with-session-vwap-and-expma.md)
+and [0021](decisions/0021-add-kdj-filter-to-vwma-monitor.md).
 
 ```bash
 python -m governance.strategy_universe list

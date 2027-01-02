@@ -290,6 +290,7 @@ def test_vwma_volume_breakdown_is_registered_as_active_research_overlay():
     )
     assert "Session VWAP" in pipeline["research_design"]["strategy_model"]["specification"]
     assert "EXPMA" in pipeline["research_design"]["strategy_model"]["specification"]
+    assert "KDJ(9,3,3)" in pipeline["research_design"]["strategy_model"]["specification"]
     assert "Tier 2 confirmed breakdown" in pipeline["research_design"]["strategy_model"]["specification"]
     assert "Tier 3" not in pipeline["summary"]
     assert "persistence" not in pipeline["summary"]

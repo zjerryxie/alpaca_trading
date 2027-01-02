@@ -19,20 +19,20 @@ backtest evidence path until it is promoted through the gates below.
   [`ideas/mean-reversion-single-asset.md`](ideas/mean-reversion-single-asset.md);
   the `mean_reversion` family and `spy_mean_reversion` pipeline are registered
   at research stage, with Gate 1 not evaluated and no backtest evidence yet.
-  The TECL/TQQQ Session VWAP + VWMA/EXPMA breakdown exit-alert monitor is
+  The TECL/TQQQ Session VWAP + VWMA/EXPMA/KDJ breakdown exit-alert monitor is
   [`ideas/vwma-volume-breakdown.md`](ideas/vwma-volume-breakdown.md); the
   `vwma_volume_breakdown` family #3 and pipeline are registered at research
-  stage, read-only, with Gate 1 not evaluated. It uses Session VWAP and
-  EXPMA(5/10) for an early warning, then VWMA(5/10/20), downward gap and
-  time-of-day-normalized volume conviction to confirm a Tier 2 alert; no entry
-  rule is defined and no orders are placed.
+  stage, read-only, with Gate 1 not evaluated. It uses Session VWAP,
+  EXPMA(5/10) and KDJ(9,3,3) for early warnings and oversold suppression, then
+  VWMA(5/10/20), downward gap and time-of-day-normalized volume conviction to
+  confirm a Tier 2 alert; no entry rule is defined and no orders are placed.
 - `strategies/` — experimental strategy prototypes kept for review
   (`adaptive_trading`, `hybrid_sma_rsi`, `mtf_rsi_pullback`). Their CLIs are
   exploratory only and must not be treated as production runners. The
   standalone TECL/TQQQ two-tranche adjustable-stop prototype is
   `strategies/two_tranche_adjustable_stop.py` (see
   [`docs/profiles/two-tranche-adjustable-stop-2026-12-31.md`](../docs/profiles/two-tranche-adjustable-stop-2026-12-31.md)).
-  The read-only TECL/TQQQ Session VWAP + VWMA/EXPMA overlay is
+  The read-only TECL/TQQQ Session VWAP + VWMA/EXPMA/KDJ overlay is
   `strategies/vwma_volume_breakdown.py` with CLI `vwma_monitor.py` (see
   [`docs/profiles/vwma-volume-breakdown-2027-01-01.md`](../docs/profiles/vwma-volume-breakdown-2027-01-01.md)).
   Strategy #1 remains unchanged; the overlay never places orders.

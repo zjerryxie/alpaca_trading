@@ -1,4 +1,4 @@
-"""Research prototype: Session VWAP + VWMA/EXPMA volume-breakdown monitor.
+"""Research prototype: Session VWAP + VWMA/EXPMA/KDJ volume-breakdown monitor.
 
 This module implements the owner-supplied intraday exit-alert specification for
 TECL/TQQQ as a separate research strategy. It intentionally leaves strategy #1
@@ -10,18 +10,27 @@ Indicators:
 - Rolling EXPMA / EMA(5, 10, 20) with ``alpha = 2 / (N + 1)``.
 - Session VWAP reset at 09:30 ET each session, using typical price
   ``(high + low + close) / 3`` weighted by volume.
+- KDJ(9, 3, 3): RSV over the last 9 bars, K/D smoothed with
+  ``alpha = 1 / 3`` (K = 2/3 K_prev + 1/3 RSV, D = 2/3 D_prev + 1/3 K) and
+  J = 3K - 2D. Zero-range/warmup RSV is neutral 50.
 - Time-of-day-normalized volume conviction: current volume compared with the
   average volume of the same exchange clock-time bucket over prior sessions
   (default 15-session lookback, minimum 3 observations; current bar excluded).
 
 Exit logic (latest attached specification):
 - Tier 0 default: ``HOLD``.
-- Tier 1 early warning: ``close < EXPMA5 < EXPMA10`` and
-  ``close < Session_VWAP`` -> ``WATCH_TIGHTEN_STOP``.
-- Tier 2 confirmed breakdown: ``close < VWMA5 < VWMA10`` and
-  ``close < Session_VWAP`` and ``VWMA10 - VWMA5 >= 0.25% * close`` (optional
-  ATR fallback if enabled) and time-of-day volume ratio ``>= 1.3x`` ->
-  ``EXIT_ALERT``.
+- Tier 1 early warning:
+  - ``close < EXPMA5 < EXPMA10`` and ``close < Session_VWAP`` ->
+    ``TIER_1_WATCH_TIGHTEN_STOP``.
+  - KDJ overbought turn (``J > 80`` and ``J < K``), ``close < EXPMA5`` and
+    time-of-day volume ratio ``>= 1.1x`` -> ``TIER_1_OVERBOUGHT_TRIM_ALERT``.
+  - Breakdown conditions plus KDJ deep oversold (``J < 0`` or ``K < 20``) ->
+    ``OVERSOLD_HOLD_WATCH_BOUNCE`` (suppresses panic exits at oversold lows).
+- Tier 2 confirmed breakdown: ``close < VWMA5 < VWMA10``,
+  ``close < Session_VWAP``, ``VWMA10 - VWMA5 >= 0.25% * close`` (optional ATR
+  fallback if enabled), time-of-day volume ratio ``>= 1.3x``, and KDJ death
+  cross (``J < K`` and ``K < D``), and not deeply oversold ->
+  ``TIER_2_CONFIRMED_EXIT_ALERT``.
 - Closing-auction exclusion: bars starting at 15:45 ET or later (the
   15:45-16:00 last 15-minute bar and any 16:00 MOC label) are excluded from
   evaluation and alerts. Extended-hours bars are filtered out.
@@ -55,14 +64,10 @@ TIER_LABELS = {
 }
 
 ACTION_HOLD = "HOLD"
-ACTION_WATCH_TIGHTEN_STOP = "WATCH_TIGHTEN_STOP"
-ACTION_EXIT_ALERT = "EXIT_ALERT"
-
-ACTIONS = {
-    TIER_HOLD: ACTION_HOLD,
-    TIER_EARLY_WARNING: ACTION_WATCH_TIGHTEN_STOP,
-    TIER_CONFIRMED_BREAKDOWN: ACTION_EXIT_ALERT,
-}
+ACTION_WATCH_TIGHTEN_STOP = "TIER_1_WATCH_TIGHTEN_STOP"
+ACTION_OVERBOUGHT_TRIM_ALERT = "TIER_1_OVERBOUGHT_TRIM_ALERT"
+ACTION_OVERSOLD_HOLD_WATCH_BOUNCE = "OVERSOLD_HOLD_WATCH_BOUNCE"
+ACTION_EXIT_ALERT = "TIER_2_CONFIRMED_EXIT_ALERT"
 
 
 def _parse_hhmm(value: str) -> int:
@@ -79,7 +84,7 @@ def _parse_hhmm(value: str) -> int:
 
 @dataclass(frozen=True)
 class VWMABreakdownParams:
-    """Configuration for the Session VWAP + VWMA/EXPMA breakdown monitor."""
+    """Configuration for the Session VWAP + VWMA/EXPMA/KDJ monitor."""
 
     symbol: str = ""
     fast_window: int = 5
@@ -93,6 +98,12 @@ class VWMABreakdownParams:
     min_gap_pct: float = 0.0025
     min_gap_atr_mult: float = 0.0
     persistence_bars: int = 2
+    kdj_window: int = 9
+    kdj_smoothing: int = 3
+    kdj_overbought_threshold: float = 80.0
+    kdj_overbought_volume_min: float = 1.1
+    kdj_oversold_j_threshold: float = 0.0
+    kdj_oversold_k_threshold: float = 20.0
     exclude_moc_bar: bool = True
     moc_bar_start_et: str = "15:45"
     regular_hours_only: bool = True
@@ -109,6 +120,8 @@ class VWMABreakdownParams:
             self.volume_lookback_sessions,
             self.volume_min_periods,
             self.persistence_bars,
+            self.kdj_window,
+            self.kdj_smoothing,
         )
         if any(not isinstance(window, int) or window < 1 for window in windows):
             raise ValueError("All windows must be positive integers.")
@@ -126,6 +139,12 @@ class VWMABreakdownParams:
             )
         if self.min_gap_pct < 0.0 or self.min_gap_atr_mult < 0.0:
             raise ValueError("Gap thresholds must be non-negative.")
+        if not 0.0 < self.kdj_overbought_threshold < 100.0:
+            raise ValueError("kdj_overbought_threshold must be between 0 and 100.")
+        if self.kdj_overbought_volume_min <= 0.0:
+            raise ValueError("kdj_overbought_volume_min must be positive.")
+        if not 0.0 < self.kdj_oversold_k_threshold < 100.0:
+            raise ValueError("kdj_oversold_k_threshold must be between 0 and 100.")
         _parse_hhmm(self.moc_bar_start_et)
         start = _parse_hhmm(self.session_start_et)
         end = _parse_hhmm(self.session_end_et)
@@ -168,7 +187,7 @@ def _exchange_index(index: pd.DatetimeIndex, timezone: str) -> pd.DatetimeIndex:
 def compute_vwma_features(
     bars: pd.DataFrame, params: VWMABreakdownParams | None = None
 ) -> pd.DataFrame:
-    """Compute Session VWAP, VWMA, EXPMA, time-of-day volume ratio, tier and action.
+    """Compute Session VWAP, VWMA, EXPMA, KDJ, volume ratio, tier and action.
 
     Every feature at bar ``t`` uses only data available at the close of bar
     ``t`` (or earlier). The same-time-of-day volume average explicitly shifts
@@ -231,6 +250,18 @@ def compute_vwma_features(
     df["expma_slow"] = close.ewm(span=params.slow_window, adjust=False).mean()
     df["expma_trend"] = close.ewm(span=params.trend_window, adjust=False).mean()
 
+    # KDJ(9, 3, 3): RSV = (close - low_9) / (high_9 - low_9) * 100;
+    # K = 2/3 K_prev + 1/3 RSV, D = 2/3 D_prev + 1/3 K, J = 3K - 2D.
+    low_window = low.rolling(params.kdj_window, min_periods=params.kdj_window).min()
+    high_window = high.rolling(params.kdj_window, min_periods=params.kdj_window).max()
+    denominator = (high_window - low_window).replace(0.0, np.nan)
+    rsv = ((close - low_window) / denominator * 100.0).fillna(50.0)
+    kdj_alpha = 1.0 / params.kdj_smoothing
+    df["kdj_rsv"] = rsv
+    df["kdj_k"] = rsv.ewm(alpha=kdj_alpha, adjust=False).mean()
+    df["kdj_d"] = df["kdj_k"].ewm(alpha=kdj_alpha, adjust=False).mean()
+    df["kdj_j"] = 3.0 * df["kdj_k"] - 2.0 * df["kdj_d"]
+
     # Bearish separation uses the positive downward gap: VWMA10 - VWMA5.
     df["vwma_gap"] = df["vwma_slow"] - df["vwma_fast"]
     df["vwma_gap_pct"] = df["vwma_gap"] / close
@@ -283,6 +314,16 @@ def compute_vwma_features(
     df["volume_conviction"] = df["volume_ratio_tod"] >= params.volume_conviction_min
     df["high_conviction"] = df["volume_ratio_tod"] >= params.high_conviction_volume
 
+    df["kdj_death_cross"] = (df["kdj_j"] < df["kdj_k"]) & (
+        df["kdj_k"] < df["kdj_d"]
+    )
+    df["kdj_overbought_turn"] = (
+        df["kdj_j"] > params.kdj_overbought_threshold
+    ) & (df["kdj_j"] < df["kdj_k"])
+    df["kdj_deep_oversold"] = (
+        df["kdj_j"] < params.kdj_oversold_j_threshold
+    ) | (df["kdj_k"] < params.kdj_oversold_k_threshold)
+
     below_slow = close < df["vwma_slow"]
     persistence = (
         below_slow.astype("float64")
@@ -304,6 +345,9 @@ def compute_vwma_features(
                 "expma_fast",
                 "expma_slow",
                 "expma_trend",
+                "kdj_k",
+                "kdj_d",
+                "kdj_j",
                 "atr",
                 "tod_avg_volume",
                 "volume_ratio_tod",
@@ -311,32 +355,53 @@ def compute_vwma_features(
         ]
         .notna()
         .all(axis=1)
-        & np.isfinite(df["volume_ratio_tod"])
+        & np.isfinite(
+            df[["volume_ratio_tod", "kdj_k", "kdj_d", "kdj_j"]]
+        ).all(axis=1)
     )
     df["data_ready"] = data_ready
     df["evaluated"] = data_ready & ~df["is_moc_bar"].astype(bool)
 
-    early_warning = (
+    watch_tighten_stop = (
         df["evaluated"]
         & df["expma_bearish_stack"]
         & df["below_session_vwap"]
     )
-    confirmed = (
+    overbought_trim_alert = (
+        df["evaluated"]
+        & df["kdj_overbought_turn"]
+        & (close < df["expma_fast"])
+        & (df["volume_ratio_tod"] >= params.kdj_overbought_volume_min)
+    )
+    raw_confirmed = (
         df["evaluated"]
         & df["bearish_stack"]
         & df["meaningful_gap"]
         & df["volume_conviction"]
         & df["below_session_vwap"]
+        & df["kdj_death_cross"]
     )
-    df["early_warning"] = early_warning
+    oversold_bounce_watch = raw_confirmed & df["kdj_deep_oversold"]
+    confirmed = raw_confirmed & ~df["kdj_deep_oversold"]
+
+    action = pd.Series(pd.NA, index=df.index, dtype="object")
+    action.loc[df["evaluated"]] = ACTION_HOLD
+    action.loc[watch_tighten_stop] = ACTION_WATCH_TIGHTEN_STOP
+    action.loc[overbought_trim_alert] = ACTION_OVERBOUGHT_TRIM_ALERT
+    action.loc[oversold_bounce_watch] = ACTION_OVERSOLD_HOLD_WATCH_BOUNCE
+    action.loc[confirmed] = ACTION_EXIT_ALERT
 
     tier = pd.Series(pd.NA, index=df.index, dtype="Int64")
     tier.loc[df["evaluated"]] = TIER_HOLD
-    tier.loc[early_warning] = TIER_EARLY_WARNING
+    tier.loc[watch_tighten_stop | overbought_trim_alert | oversold_bounce_watch] = TIER_EARLY_WARNING
     tier.loc[confirmed] = TIER_CONFIRMED_BREAKDOWN
+    df["watch_tighten_stop"] = watch_tighten_stop
+    df["overbought_trim_alert"] = overbought_trim_alert
+    df["oversold_bounce_watch"] = oversold_bounce_watch
+    df["early_warning"] = tier.eq(TIER_EARLY_WARNING).fillna(False).astype(bool)
     df["tier"] = tier
     df["tier_label"] = tier.map(TIER_LABELS)
-    df["action"] = tier.map(ACTIONS)
+    df["action"] = action
     df["alert"] = confirmed
 
     if len(df) == len(full):
@@ -355,9 +420,15 @@ def compute_vwma_features(
         "meaningful_gap",
         "volume_conviction",
         "high_conviction",
+        "kdj_death_cross",
+        "kdj_overbought_turn",
+        "kdj_deep_oversold",
         "below_vwma10_persistence",
         "below_vwma20",
         "persistence_ok",
+        "watch_tighten_stop",
+        "overbought_trim_alert",
+        "oversold_bounce_watch",
         "early_warning",
         "data_ready",
         "evaluated",
@@ -382,11 +453,14 @@ class VWMAVolumeBreakdownStrategy(BaseStrategy):
         return compute_vwma_features(bars, self.params)
 
     def generate_signals(self, bars: pd.DataFrame) -> pd.DataFrame:
-        """Emit ``-1`` on confirmed breakdown alerts and ``0`` otherwise.
+        """Emit ``-1`` on confirmed Tier 2 exit alerts and ``0`` otherwise.
 
         The supplied specification defines an exit alert for an existing long
         position and no entry rule. Consequently this strategy never emits a
         ``1`` entry signal; entry logic belongs to a separate approved design.
+        Tier 1 monitor states (watch/tighten, overbought trim, oversold bounce
+        watch) are reported in the ``action`` column but do not emit a full
+        exit signal.
         """
         evaluated = compute_vwma_features(bars, self.params)
         out = bars.copy()
@@ -399,6 +473,16 @@ class VWMAVolumeBreakdownStrategy(BaseStrategy):
             "action",
             "alert",
             "early_warning",
+            "watch_tighten_stop",
+            "overbought_trim_alert",
+            "oversold_bounce_watch",
+            "kdj_rsv",
+            "kdj_k",
+            "kdj_d",
+            "kdj_j",
+            "kdj_death_cross",
+            "kdj_overbought_turn",
+            "kdj_deep_oversold",
             "session_vwap",
             "expma_fast",
             "expma_slow",
@@ -435,6 +519,11 @@ class VWMAVolumeBreakdownStrategy(BaseStrategy):
             status = "ok"
             tier_value = int(row["tier"])
         timestamp = row.name
+        action_value = row.get("action")
+        if action_value is None or pd.isna(action_value):
+            action_value = None
+        else:
+            action_value = str(action_value)
         return {
             "symbol": self.params.symbol or None,
             "status": status,
@@ -446,12 +535,22 @@ class VWMAVolumeBreakdownStrategy(BaseStrategy):
             "latest_bar_was_moc": latest_bar_was_moc,
             "tier": tier_value,
             "tier_label": TIER_LABELS.get(tier_value) if tier_value is not None else None,
-            "action": ACTIONS.get(tier_value) if tier_value is not None else None,
+            "action": action_value,
             "alert": tier_value == TIER_CONFIRMED_BREAKDOWN,
             "early_warning": tier_value == TIER_EARLY_WARNING,
+            "watch_tighten_stop": bool(row.get("watch_tighten_stop", False)),
+            "overbought_trim_alert": bool(row.get("overbought_trim_alert", False)),
+            "oversold_bounce_watch": bool(row.get("oversold_bounce_watch", False)),
             "high_conviction": bool(row.get("high_conviction", False)),
             "close": float(row["close"]),
             "session_vwap": _optional_float(row.get("session_vwap")),
+            "kdj_rsv": _optional_float(row.get("kdj_rsv")),
+            "kdj_k": _optional_float(row.get("kdj_k")),
+            "kdj_d": _optional_float(row.get("kdj_d")),
+            "kdj_j": _optional_float(row.get("kdj_j")),
+            "kdj_death_cross": bool(row.get("kdj_death_cross", False)),
+            "kdj_overbought_turn": bool(row.get("kdj_overbought_turn", False)),
+            "kdj_deep_oversold": bool(row.get("kdj_deep_oversold", False)),
             "expma_fast": _optional_float(row.get("expma_fast")),
             "expma_slow": _optional_float(row.get("expma_slow")),
             "expma_trend": _optional_float(row.get("expma_trend")),

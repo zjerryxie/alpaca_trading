@@ -1,7 +1,7 @@
 # Alpaca Trading Knowledge Base
 
 Status: canonical entry point  
-Last reviewed: 2027-01-01
+Last reviewed: 2027-01-02
 
 ## What this is
 
@@ -49,7 +49,7 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 - [Research idea: volatility-scaled trailing stop-limit (risk management tool)](../research/ideas/volatility-trailing-stop-limit.md)
 - [Research idea: volatility premium, tranching and delta-hedged trailing stops](../research/ideas/tranched-trailing-stop-call-option.md) — proposal plus exploratory Delta-stop MOC prototype (`research/strategies/delta_stop_moc.py`) and calibration diagnostic comparison (`research/strategies/compare_delta_stops.py`) linking `k × sigma` to option-premium intuition, partial exposure scaling and utility calibration (not paper/live)
 - [Research prototype: two-tranche adjustable stop (TECL / TQQQ)](../research/strategies/two_tranche_adjustable_stop.py) — exploratory TECL/TQQQ fixed-entry and SMA multi-trade backtest plus parameter sweep ([profile](profiles/two-tranche-adjustable-stop-2026-12-31.md); not paper/live, not Gate-2 evidence)
-- [Research prototype: Session VWAP + VWMA/EXPMA breakdown monitor (TECL / TQQQ)](../research/strategies/vwma_volume_breakdown.py) — read-only intraday exit-alert tiers with [#3 family note](../research/ideas/vwma-volume-breakdown.md), [CLI](../research/vwma_monitor.py) and [exploratory profile](profiles/vwma-volume-breakdown-2027-01-01.md) (not paper/live, not Gate-2 evidence)
+- [Research prototype: Session VWAP + VWMA/EXPMA/KDJ breakdown monitor (TECL / TQQQ)](../research/strategies/vwma_volume_breakdown.py) — read-only intraday exit-alert tiers with [#3 family note](../research/ideas/vwma-volume-breakdown.md), [CLI](../research/vwma_monitor.py) and [exploratory profile](profiles/vwma-volume-breakdown-2027-01-01.md) (not paper/live, not Gate-2 evidence)
 - [Research idea: end-to-end quantitative trading workflow (MySQL persistence)](../research/ideas/quant-workflow.md)
 - [Research idea: QuantConnect LEAN feasibility review](../research/ideas/lean-review.md)
 - [Research idea: TradingAgents feasibility review](../research/ideas/tradingagents-review.md)
@@ -95,7 +95,7 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 - [ETF EWMA-ATR + calibrated 1-month VaR stop-loss experiment (2026-12-30)](profiles/etf-ewma-atr-var-stop-loss-2026-12-30.md) — exploratory quarterly ETF sleeves: per-ETF calibration over VaR confidence and k, 1-month VaR + EWMA ATR OR rule, OOS 13 beat / 9 tie / 10 lose vs B&H (not Gate-2 evidence)
 - [ETF MOC EWMA-volatility + calibrated 1-month VaR stop strategy (2026-12-30)](profiles/etf-moc-ewma-var-stop-loss-2026-12-30.md) — exploratory close-based MOC proxy: per-ETF calibration over VaR confidence and k, 1-month VaR + 126-session EWMA close-to-close volatility, OOS 17 beat / 3 tie / 11 lose across 31 qualifying ETFs, purged walk-forward validation with 3-month embargo, slippage sweep, execution-path review, and applied single-stock MU results (wider k grid, peer pooling, earnings/re-entry rules; rejected LOWO split retained as diagnostic; not Gate-2 evidence)
 - [Chronological validation protocol (2026-12-30)](profiles/validation-protocol-2026-12-30.md) — fixed calibration/validation/OOS split with 3-month embargo, logged 3-trial validation loop, continuous `4 < k < 12` / `0 <= w <= 1` last-resort fallback, reject-for-security gate that blocks OOS, and corrected MU linear-blend check (OOS locked to 2027; exploratory)
-- [Session VWAP + VWMA/EXPMA breakdown (TECL / TQQQ) exploratory monitor (2027-01-01)](profiles/vwma-volume-breakdown-2027-01-01.md) — read-only 15-minute exit-alert tiers, exploratory IEX diagnostics and limitations (not Gate-2 evidence)
+- [Session VWAP + VWMA/EXPMA/KDJ breakdown (TECL / TQQQ) exploratory monitor (2027-01-01)](profiles/vwma-volume-breakdown-2027-01-01.md) — read-only 15-minute exit-alert tiers, exploratory IEX diagnostics and limitations (not Gate-2 evidence)
 
 ### Decision records
 - [0001 Paper-first by default](decisions/0001-paper-first.md)
@@ -118,6 +118,7 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 - [0018 Register mean-reversion family and SPY research pipeline](decisions/0018-register-mean-reversion-family-and-spy-pipeline.md)
 - [0019 Register VWMA volume-breakdown family and TECL/TQQQ monitor pipeline](decisions/0019-register-vwma-volume-breakdown-family-and-pipeline.md)
 - [0020 Update VWMA monitor with Session VWAP and EXPMA early warning](decisions/0020-update-vwma-monitor-with-session-vwap-and-expma.md)
+- [0021 Add KDJ(9,3,3) filter to VWMA breakdown monitor](decisions/0021-add-kdj-filter-to-vwma-monitor.md)
 
 ### Reference
 - [Glossary](glossary.md)

@@ -118,6 +118,30 @@ def test_decision_0020_records_session_vwap_and_expma_update():
     )
 
 
+def test_decision_0021_records_kdj_filter_update():
+    decision = ROOT / "docs" / "decisions" / "0021-add-kdj-filter-to-vwma-monitor.md"
+    assert decision.is_file()
+    decision_text = " ".join(_read(decision).split())
+    for marker in (
+        "KDJ(9,3,3)",
+        "alpha = 1/3",
+        "TIER_1_WATCH_TIGHTEN_STOP",
+        "TIER_1_OVERBOUGHT_TRIM_ALERT",
+        "OVERSOLD_HOLD_WATCH_BOUNCE",
+        "TIER_2_CONFIRMED_EXIT_ALERT",
+        "J > 80",
+        "J < 0",
+        "K < 20",
+        "KDJ death cross",
+        "Strategy #1 `two_tranche_adjustable_stop` is unchanged",
+        "No broker, order, execution, data-download or MySQL behavior changed",
+    ):
+        assert marker in decision_text, marker
+    assert "0021-add-kdj-filter-to-vwma-monitor.md" in _read(
+        ROOT / "docs" / "index.md"
+    )
+
+
 def test_governance_defines_strict_stage_order():
     policy = _read(GOVERNANCE / "README.md")
     gates = _read(GOVERNANCE / "validation-gates.md")

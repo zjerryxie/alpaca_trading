@@ -1,10 +1,12 @@
-"""Read-only Session VWAP + VWMA/EXPMA breakdown monitor.
+"""Read-only Session VWAP + VWMA/EXPMA/KDJ breakdown monitor.
 
 This is a research-only monitor for TECL/TQQQ. It prints a tiered decision
-(``HOLD`` / ``WATCH_TIGHTEN_STOP`` / ``EXIT_ALERT``) and never places, modifies
-or cancels orders. By default it fetches completed bars through the approved
-``core.data`` Alpaca IEX downloader and holds back the newest 16 minutes; a
-local Parquet file can be supplied with ``--parquet`` for offline tests.
+(``HOLD``, ``TIER_1_WATCH_TIGHTEN_STOP``, ``TIER_1_OVERBOUGHT_TRIM_ALERT``,
+``OVERSOLD_HOLD_WATCH_BOUNCE`` or ``TIER_2_CONFIRMED_EXIT_ALERT``) and never
+places, modifies or cancels orders. By default it fetches completed bars through
+the approved ``core.data`` Alpaca IEX downloader and holds back the newest 16
+minutes; a local Parquet file can be supplied with ``--parquet`` for offline
+tests.
 
 Usage:
     python -m research.vwma_monitor --symbol TECL --symbol TQQQ
@@ -96,13 +98,14 @@ def format_decision(decision: dict[str, Any]) -> str:
         f"VWMA5={_number('vwma_fast')} "
         f"VWMA10={_number('vwma_slow')} "
         f"VWMA20={_number('vwma_trend')} "
+        f"K={_number('kdj_k', 2)} D={_number('kdj_d', 2)} J={_number('kdj_j', 2)} "
         f"down-gap={gap_text} vol_ratio_tod={ratio_text}{moc_note}"
     )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Read-only Session VWAP + VWMA/EXPMA breakdown monitor."
+        description="Read-only Session VWAP + VWMA/EXPMA/KDJ breakdown monitor."
     )
     parser.add_argument(
         "--symbol",

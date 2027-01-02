@@ -1,6 +1,6 @@
 {
   "schema_version": 4,
-  "updated_at": "2027-01-01",
+  "updated_at": "2027-01-02",
   "stages": [
     "research",
     "backtest",
@@ -593,12 +593,12 @@
     {
       "id": "vwma_volume_breakdown",
       "name": "TECL/TQQQ VWMA volume breakdown exit monitor",
-      "summary": "Intraday, alert-only exit overlay for existing long TECL/TQQQ positions: Session VWAP and EXPMA(5/10) provide an early warning, while VWMA(5/10/20), a minimum downward gap and time-of-day-normalized volume conviction confirm a breakdown; no entry rule and no orders.",
+      "summary": "Intraday, alert-only exit overlay for existing long TECL/TQQQ positions: Session VWAP, EXPMA(5/10) and KDJ(9,3,3) provide early warnings and oversold suppression, while VWMA(5/10/20), KDJ death cross, a minimum downward gap and time-of-day-normalized volume conviction confirm a breakdown; no entry rule and no orders.",
       "lifecycle_status": "active",
       "current_stage": "research",
       "next_step": "Keep as a research-only manual monitor: record data-policy manifests/splits/backups for approved intraday data, approve allocation tolerance/risk limits and the 3x instrument-risk profile, decide whether any entry rule belongs in a separate design, and pre-register alert-delivery/manual-review and trial accounting before Gate 1/2.",
       "registered_at": "2027-01-01",
-      "updated_at": "2027-01-01",
+      "updated_at": "2027-01-02",
       "strategy_families": [
         "vwma_volume_breakdown"
       ],
@@ -617,7 +617,8 @@
         "tests/test_vwma_volume_breakdown.py",
         "docs/profiles/vwma-volume-breakdown-2027-01-01.md",
         "research/ideas/vwma-volume-breakdown.md",
-        "docs/decisions/0020-update-vwma-monitor-with-session-vwap-and-expma.md"
+        "docs/decisions/0020-update-vwma-monitor-with-session-vwap-and-expma.md",
+        "docs/decisions/0021-add-kdj-filter-to-vwma-monitor.md"
       ],
       "instrument_risk_profile": {
         "status": "pending_assessment",
@@ -697,7 +698,7 @@
         },
         "strategy_model": {
           "model_type": "vwma_volume_breakdown",
-          "specification": "Intraday read-only exit-alert overlay on regular-session 15-minute bars. Indicators: Session VWAP on typical price weighted by volume reset at 09:30 ET; rolling VWMA(5, 10, 20); rolling EXPMA/EMA(5, 10, 20) with alpha=2/(N+1); time-of-day-normalized volume versus prior same-clock-time sessions (default 15-session lookback, minimum 3 observations). Tier 0 default HOLD; Tier 1 early warning when close < EXPMA(5) < EXPMA(10) and close < Session VWAP -> WATCH_TIGHTEN_STOP; Tier 2 confirmed breakdown when close < VWMA(5) < VWMA(10), close < Session VWAP, VWMA(10)-VWMA(5) >= 0.25% of close, and time-of-day volume ratio >= 1.3x -> EXIT_ALERT. Exclude 15:45 ET and later closing-auction/15:45-16:00 bar and extended-hours bars. Optional ATR gap fallback is configurable but disabled by default to match the latest rule. No entry rule is defined; signals are -1 alerts or 0; no orders are placed.",
+          "specification": "Intraday read-only exit-alert overlay on regular-session 15-minute bars. Indicators: Session VWAP on typical price weighted by volume reset at 09:30 ET; rolling VWMA(5, 10, 20); rolling EXPMA/EMA(5, 10, 20) with alpha=2/(N+1); KDJ(9,3,3) with RSV over 9 bars, K = 2/3 K_prev + 1/3 RSV, D = 2/3 D_prev + 1/3 K and J = 3K - 2D (zero-range/warmup RSV neutral 50); time-of-day-normalized volume versus prior same-clock-time sessions (default 15-session lookback, minimum 3 observations). Tier 0 default HOLD. Tier 1 early warning actions: close < EXPMA(5) < EXPMA(10) and close < Session VWAP -> TIER_1_WATCH_TIGHTEN_STOP; J > 80 and J < K, close < EXPMA(5), time-of-day volume ratio >= 1.1x -> TIER_1_OVERBOUGHT_TRIM_ALERT; raw Tier 2 setup with deep oversold J < 0 or K < 20 -> OVERSOLD_HOLD_WATCH_BOUNCE. Tier 2 confirmed breakdown when close < VWMA(5) < VWMA(10), close < Session VWAP, VWMA(10)-VWMA(5) >= 0.25% of close, time-of-day volume ratio >= 1.3x, KDJ death cross J < K and K < D, and not deeply oversold -> TIER_2_CONFIRMED_EXIT_ALERT. Exclude 15:45 ET and later closing-auction/15:45-16:00 bar and extended-hours bars. Optional ATR gap fallback is configurable but disabled by default to match the latest rule. No entry rule is defined; only Tier 2 emits -1 alerts (otherwise 0); no orders are placed.",
           "initial_parameters": {
             "fast_window": 5,
             "slow_window": 10,
@@ -710,11 +711,18 @@
             "min_gap_pct": 0.0025,
             "min_gap_atr_mult": 0.0,
             "persistence_bars": 2,
+            "kdj_window": 9,
+            "kdj_smoothing": 3,
+            "kdj_overbought_threshold": 80.0,
+            "kdj_overbought_volume_min": 1.1,
+            "kdj_oversold_j_threshold": 0.0,
+            "kdj_oversold_k_threshold": 20.0,
             "exclude_moc_bar": true,
             "moc_bar_start_et": "15:45",
             "regular_session_et": "09:30-16:00",
             "session_vwap_enabled": true,
             "expma_enabled": true,
+            "kdj_enabled": true,
             "exploratory_static_stop_pct": 0.16,
             "slippage_bps": 5.0
           }
@@ -734,7 +742,7 @@
       "stages": {
         "research": {
           "status": "active",
-          "updated_at": "2027-01-01",
+          "updated_at": "2027-01-02",
           "gate": {
             "status": "not_evaluated",
             "outcome": null,
@@ -749,23 +757,27 @@
               "exploratory_tqqq_bars": 17689,
               "exploratory_tecl_evaluated_bars": 10073,
               "exploratory_tqqq_evaluated_bars": 13363,
-              "exploratory_tecl_early_warnings": 2109,
-              "exploratory_tqqq_early_warnings": 2833,
-              "exploratory_tecl_exit_alerts": 684,
-              "exploratory_tqqq_exit_alerts": 909,
+              "exploratory_tecl_early_warnings": 2659,
+              "exploratory_tqqq_early_warnings": 3550,
+              "exploratory_tecl_overbought_trims": 10,
+              "exploratory_tqqq_overbought_trims": 12,
+              "exploratory_tecl_oversold_watches": 474,
+              "exploratory_tqqq_oversold_watches": 597,
+              "exploratory_tecl_exit_alerts": 143,
+              "exploratory_tqqq_exit_alerts": 204,
               "exploratory_slippage_bps": 5.0,
               "exploratory_static_stop_pct": 16.0,
-              "exploratory_tecl_overlay_avg_return_pct": -1.0473,
+              "exploratory_tecl_overlay_avg_return_pct": -1.383,
               "exploratory_tecl_static_avg_return_pct": -10.0492,
               "exploratory_tecl_buy_and_hold_return_pct": -6.4728,
-              "exploratory_tqqq_overlay_avg_return_pct": 0.6971,
+              "exploratory_tqqq_overlay_avg_return_pct": 1.2297,
               "exploratory_tqqq_static_avg_return_pct": -5.4181,
               "exploratory_tqqq_buy_and_hold_return_pct": 24.5448
             },
             "report_paths": [
               "docs/profiles/vwma-volume-breakdown-2027-01-01.md"
             ],
-            "notes": "In-sample exploratory diagnostics only; not Gate-2 evidence, not a track record and not a go-live decision. Session VWAP + EXPMA early warning and VWMA/gap/volume confirmation; overlapping session-open lots are a diagnostic device, not an entry rule. Forward returns after Tier 2 alerts show weak short-horizon predictive value on this sample. No orders or paper wiring."
+            "notes": "In-sample exploratory diagnostics only; not Gate-2 evidence, not a track record and not a go-live decision. Session VWAP + EXPMA early warning, KDJ(9,3,3) overbought trim/oversold suppression/death-cross filter, and VWMA/gap/volume confirmation; overlapping session-open lots are a diagnostic device, not an entry rule. Forward returns after Tier 2 alerts show weak short-horizon predictive value on this sample. No orders or paper wiring."
           },
           "issues": [
             {
@@ -793,7 +805,7 @@
               "resolved_at": null
             }
           ],
-          "notes": "Research staging only; no orders, no paper/live wiring. Prototype lives in research/strategies/vwma_volume_breakdown.py and read-only CLI in research/vwma_monitor.py. Updated per decision 0020 with Session VWAP and EXPMA tiers. Strategy #1 two_tranche_adjustable_stop is unchanged.",
+          "notes": "Research staging only; no orders, no paper/live wiring. Prototype lives in research/strategies/vwma_volume_breakdown.py and read-only CLI in research/vwma_monitor.py. Updated per decisions 0020 and 0021 with Session VWAP, EXPMA tiers and the KDJ(9,3,3) filter. Strategy #1 two_tranche_adjustable_stop is unchanged.",
           "risk_events": [],
           "risk_assessment_status": "not_run"
         },

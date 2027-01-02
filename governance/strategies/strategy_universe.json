@@ -2,7 +2,7 @@
   "name": "Strategy_universe",
   "schema_version": 1,
   "status": "canonical",
-  "updated_at": "2027-01-01",
+  "updated_at": "2027-01-02",
   "description": "Focused taxonomy of investment strategy families approved for research and pipeline registration in this workspace. Analogous to the security universe in core/universes/: a strategy family must be listed here before a pipeline may reference it.",
   "policy": {
     "registration_rule": "Every pipeline in governance/pipelines/registry.json must declare at least one strategy_families entry, and every entry must match a family id in this catalogue. Unlisted families are rejected by validation.",
@@ -99,13 +99,16 @@
       "aliases": [
         "VWMA volume conviction breakdown",
         "VWMA 5/10/20 time-of-day volume monitor",
-        "volume-normalized VWMA exit alert"
+        "volume-normalized VWMA exit alert",
+        "KDJ-filtered VWMA breakdown"
       ],
-      "summary": "Intraday read-only exit-alert overlay for existing long positions: Session VWAP and EXPMA(5/10) provide an early warning, while VWMA(5/10/20), a minimum downward gap and time-of-day-normalized volume conviction confirm a breakdown; closing-auction bars are excluded.",
-      "hypothesis": "Session VWAP measures today's institutional average cost while faster EXPMA reacts before a delayed volume spike; requiring bearish VWMA structure, price below Session VWAP and above-normal same-time-of-day volume should distinguish genuine distribution from quiet chop.",
+      "summary": "Intraday read-only exit-alert overlay for existing long positions: Session VWAP, EXPMA(5/10) and KDJ(9,3,3) provide early warnings and oversold suppression, while VWMA(5/10/20), KDJ death cross, a minimum downward gap and time-of-day-normalized volume conviction confirm a breakdown; closing-auction bars are excluded.",
+      "hypothesis": "Session VWAP measures today's institutional average cost while faster EXPMA reacts before a delayed volume spike; KDJ overbought turns flag distribution into strength, death crosses filter false breakdowns and deep-oversold suppression avoids panic exits. Requiring bearish VWMA structure, price below Session VWAP and above-normal same-time-of-day volume should distinguish genuine distribution from quiet chop.",
       "signal_examples": [
-        "Tier 1 early warning: close < EXPMA5 < EXPMA10 and close < Session VWAP -> WATCH_TIGHTEN_STOP",
-        "Tier 2 confirmed breakdown: close < VWMA5 < VWMA10 and close < Session VWAP",
+        "Tier 1 watch/tighten: close < EXPMA5 < EXPMA10 and close < Session VWAP -> TIER_1_WATCH_TIGHTEN_STOP",
+        "Tier 1 overbought trim: J > 80 and J < K, close < EXPMA5, volume ratio >= 1.1x -> TIER_1_OVERBOUGHT_TRIM_ALERT",
+        "Oversold hold watch: raw Tier 2 setup with J < 0 or K < 20 -> OVERSOLD_HOLD_WATCH_BOUNCE",
+        "Tier 2 confirmed breakdown: close < VWMA5 < VWMA10 and close < Session VWAP and KDJ death cross J < K < D, not deeply oversold -> TIER_2_CONFIRMED_EXIT_ALERT",
         "VWMA10 - VWMA5 >= 0.25% of close (optional ATR fallback configurable)",
         "volume >= 1.3x average volume for the same time-of-day bucket over prior sessions (1.5x high conviction)",
         "otherwise HOLD; closing-auction bars excluded and no entry rule defined"
@@ -125,7 +128,7 @@
         "keep the existing static-stop strategy and its resting GTC protection unchanged"
       ],
       "evidence_focus": [
-        "Session VWAP reset and EXPMA early-warning behavior versus VWMA confirmation",
+        "Session VWAP reset, EXPMA early-warning and KDJ(9,3,3) overbought/oversold/death-cross behavior versus VWMA confirmation",
         "time-of-day-normalized volume benchmark and closing-auction exclusion",
         "tier classification precision and forward-return behavior after confirmed alerts",
         "exit-overlay comparison against the static-stop baseline and buy-and-hold",
