@@ -57,7 +57,8 @@ must pass through governance before it can run in a later block.
    must select one or more families from the focused numbered
    [strategy universe](strategy-universe.md)
    (`governance/strategies/strategy_universe.json`, currently `#1`
-   `two_tranche_adjustable_stop`) and declare their IDs in
+   `two_tranche_adjustable_stop`, `#2` `mean_reversion` and `#3`
+   `vwma_volume_breakdown`) and declare their IDs in
    `strategy_families`; missing or unlisted families are rejected.
    See [Pipeline registry policy](pipelines.md).
 10. **Allocation and risk alerts prompt human review.** Each pipeline registers

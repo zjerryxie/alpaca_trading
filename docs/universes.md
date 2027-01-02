@@ -1,7 +1,7 @@
 # Shared Investment Universes
 
 Status: canonical  
-Last reviewed: 2026-12-29  
+Last reviewed: 2027-01-01  
 Source files: `core/universes/__init__.py`, `core/universes/ETF_universe.json`, `core/universes/Stock_universe.json`, `paper_trading/cli.py`, `backtest/cli.py`, `research/strategies/mtf_rsi_pullback/cli.py`, `governance/strategies/strategy_universe.json`
 
 ## Summary
@@ -26,7 +26,7 @@ There are two complementary scope layers:
 - **Security universe** (`core/universes/*.json`) — which symbols may be used by
   research, backtest and paper processes. `ETF_universe` is the default.
 - **Strategy universe** (`governance/strategies/strategy_universe.json`) — which
-  numbered strategy families (currently `#1`) a registered pipeline may select via
+  numbered strategy families (currently `#1`, `#2` and `#3`) a registered pipeline may select via
   `strategy_families`. It is a governance taxonomy/focus control, not a symbol
   list. Only registered families are accepted by
   `python -m governance.pipeline_registry validate`; see

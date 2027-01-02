@@ -17,7 +17,8 @@ selection, factor-matrix construction, net portfolio simulation and return
 attribution.
 
 - It applies to **quantitative research** on registered quantitative strategy
-  families; the current catalogue registers `#1 two_tranche_adjustable_stop`.
+  families; the current catalogue registers `#1 two_tranche_adjustable_stop`,
+  `#2 mean_reversion` and `#3 vwma_volume_breakdown`.
 - It is **not** the macro/discretionary researcher checklist. Macro/event-driven
   and other non-quantitative research roles have their own research focus (for
   example point-in-time macro releases, revisions/vintages, policy

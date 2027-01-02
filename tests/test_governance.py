@@ -70,6 +70,54 @@ def test_decision_0017_records_expected_shortfall_and_fixed_drawdown():
     )
 
 
+def test_decision_0019_records_vwma_breakdown_family_and_monitor():
+    decision = ROOT / "docs" / "decisions" / "0019-register-vwma-volume-breakdown-family-and-pipeline.md"
+    assert decision.is_file()
+    decision_text = " ".join(_read(decision).split())
+    for marker in (
+        "vwma_volume_breakdown",
+        "strategy family **#3**",
+        "read-only exit-alert overlay",
+        "time-of-day-normalized volume",
+        "closing-auction/15:45 ET bar excluded",
+        "Tier 1 `HOLD`",
+        "Tier 2 `WATCH_TIGHTEN_STOP`",
+        "Tier 3 `EXIT_ALERT`",
+        "No entry rule is invented",
+        "Strategy #1 `two_tranche_adjustable_stop`",
+        "No broker, order, execution, data-download or MySQL behavior",
+    ):
+        assert marker in decision_text, marker
+    assert "0019-register-vwma-volume-breakdown-family-and-pipeline.md" in _read(
+        ROOT / "docs" / "index.md"
+    )
+
+
+def test_decision_0020_records_session_vwap_and_expma_update():
+    decision = ROOT / "docs" / "decisions" / "0020-update-vwma-monitor-with-session-vwap-and-expma.md"
+    assert decision.is_file()
+    decision_text = " ".join(_read(decision).split())
+    for marker in (
+        "Session VWAP",
+        "typical price `(high + low + close) / 3`",
+        "09:30 ET",
+        "EXPMA / EMA(5, 10, 20)",
+        "Tier 0 default: `HOLD`",
+        "Tier 1 early warning",
+        "Tier 2 confirmed breakdown",
+        "WATCH_TIGHTEN_STOP",
+        "EXIT_ALERT",
+        "VWMA10 - VWMA5 >= 0.25% * close",
+        "time-of-day volume ratio `>= 1.3x`",
+        "Strategy #1 `two_tranche_adjustable_stop` is unchanged",
+        "No broker, order, execution, data-download or MySQL behavior changed",
+    ):
+        assert marker in decision_text, marker
+    assert "0020-update-vwma-monitor-with-session-vwap-and-expma.md" in _read(
+        ROOT / "docs" / "index.md"
+    )
+
+
 def test_governance_defines_strict_stage_order():
     policy = _read(GOVERNANCE / "README.md")
     gates = _read(GOVERNANCE / "validation-gates.md")

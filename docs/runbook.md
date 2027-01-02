@@ -1,7 +1,7 @@
 # Runbook
 
 Status: canonical  
-Last reviewed: 2026-12-28  
+Last reviewed: 2027-01-01  
 Source files: `governance/validation-gates.md`, `paper_trading/cli.py`, `backtest/cli.py`, `research/README.md`, `integrations/`, `requirements.txt`
 
 ## Prerequisites
@@ -79,10 +79,12 @@ python -m governance.data_policy show collection
 python -m governance.data_policy show out_of_sample
 python -m governance.data_policy show out_of_sample_final
 
-# Focused numbered strategy universe (currently #1) and pipeline registry
+# Focused numbered strategy universe (currently #1, #2 and #3) and pipeline registry
 python -m governance.strategy_universe validate
 python -m governance.strategy_universe list
 python -m governance.strategy_universe show 1        # or '#1' or two_tranche_adjustable_stop
+python -m governance.strategy_universe show 2        # or '#2' or mean_reversion
+python -m governance.strategy_universe show 3        # or '#3' or vwma_volume_breakdown
 
 python -m governance.pipeline_registry validate
 python -m governance.pipeline_registry list

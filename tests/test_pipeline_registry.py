@@ -32,7 +32,11 @@ def test_central_registry_exists_and_is_valid():
     assert registry["stages"] == list(pr.STAGES)
     assert "live_production" in pr.STAGES
     ids = {pipeline["id"] for pipeline in registry["pipelines"]}
-    assert ids == {"two_tranche_adjustable_stop"}
+    assert ids == {
+        "two_tranche_adjustable_stop",
+        "spy_mean_reversion",
+        "vwma_volume_breakdown",
+    }
 
 
 def test_registry_defaults_set_policy_band_and_universe():
@@ -195,7 +199,9 @@ def test_approved_risk_limits_accept_fixed_max_drawdown_limit():
 def test_strategy_family_numbers_are_exposed_and_validated():
     numbers = pr.family_numbers()
     assert numbers["two_tranche_adjustable_stop"] == 1
-    assert len(numbers) == 1
+    assert numbers["mean_reversion"] == 2
+    assert numbers["vwma_volume_breakdown"] == 3
+    assert len(numbers) == 3
     assert pr.main(["list"]) == 0
 
 
@@ -233,6 +239,61 @@ def test_two_tranche_pipeline_records_exploratory_research_only():
     assert pipeline["stages"]["paper"]["status"] == "not_started"
     assert pipeline["stages"]["live"]["status"] == "not_started"
     assert pipeline["stages"]["live_production"]["status"] == "not_started"
+
+
+def test_spy_mean_reversion_is_registered_as_active_research_without_gate1():
+    pipeline = pr.get_pipeline(_load(), "spy_mean_reversion")
+    assert pipeline["lifecycle_status"] == "active"
+    assert pipeline["current_stage"] == "research"
+    assert pipeline["strategy_families"] == ["mean_reversion"]
+    assert pipeline["scope"]["universe"] == "ETF_universe"
+    assert pipeline["scope"]["symbols"] == ["SPY"]
+    assert pipeline["scope"]["benchmark"] == "SPY"
+    assert pipeline["allocation_tolerance_status"] == "pending_approval"
+    assert pipeline["risk_limits"]["status"] == "pending_approval"
+    assert pipeline["risk_limits"]["capital_budget_usd"] is None
+    assert pipeline["instrument_risk_profile"]["leveraged"] is False
+    assert pipeline["instrument_risk_profile"]["status"] == "pending_assessment"
+    assert pipeline["stages"]["research"]["status"] == "active"
+    assert pipeline["stages"]["research"]["gate"]["status"] == "not_evaluated"
+    assert pipeline["stages"]["research"]["performance"]["metrics"] == {}
+    assert pipeline["stages"]["backtest"]["status"] == "not_started"
+    assert pipeline["stages"]["paper"]["status"] == "not_started"
+
+
+def test_vwma_volume_breakdown_is_registered_as_active_research_overlay():
+    pipeline = pr.get_pipeline(_load(), "vwma_volume_breakdown")
+    assert pipeline["lifecycle_status"] == "active"
+    assert pipeline["current_stage"] == "research"
+    assert pipeline["strategy_families"] == ["vwma_volume_breakdown"]
+    assert pipeline["scope"]["universe"] == "ETF_universe"
+    assert pipeline["scope"]["symbols"] == ["TECL", "TQQQ"]
+    assert pipeline["scope"]["benchmark"] == "SPY"
+    assert pipeline["allocation_tolerance_status"] == "pending_approval"
+    assert pipeline["risk_limits"]["status"] == "pending_approval"
+    assert pipeline["risk_limits"]["capital_budget_usd"] is None
+    assert pipeline["instrument_risk_profile"]["leveraged"] is True
+    assert pipeline["instrument_risk_profile"]["max_leverage"] == 3.0
+    assert pipeline["instrument_risk_profile"]["status"] == "pending_assessment"
+    assert set(pipeline["instrument_risk_profile"]["stress_scenarios"]) == {
+        "2020_covid_crash",
+        "2022_bear",
+    }
+    assert pipeline["stages"]["research"]["status"] == "active"
+    assert pipeline["stages"]["research"]["gate"]["status"] == "not_evaluated"
+    assert pipeline["stages"]["backtest"]["status"] == "not_started"
+    assert pipeline["stages"]["paper"]["status"] == "not_started"
+    assert "research/vwma_monitor.py" in pipeline["source_paths"]
+    assert (
+        "docs/profiles/vwma-volume-breakdown-2027-01-01.md"
+        in pipeline["stages"]["research"]["performance"]["report_paths"]
+    )
+    assert "Session VWAP" in pipeline["research_design"]["strategy_model"]["specification"]
+    assert "EXPMA" in pipeline["research_design"]["strategy_model"]["specification"]
+    assert "Tier 2 confirmed breakdown" in pipeline["research_design"]["strategy_model"]["specification"]
+    assert "Tier 3" not in pipeline["summary"]
+    assert "persistence" not in pipeline["summary"]
+    assert "Tier 2 alert" in pipeline["instrument_risk_profile"]["overnight_gap_and_stop_slippage"]
 
 
 def test_registry_rejects_duplicate_pipeline_ids():

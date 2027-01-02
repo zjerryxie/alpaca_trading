@@ -1,7 +1,7 @@
 # Alpaca Trading Knowledge Base
 
 Status: canonical entry point  
-Last reviewed: 2026-12-29
+Last reviewed: 2027-01-01
 
 ## What this is
 
@@ -49,6 +49,7 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 - [Research idea: volatility-scaled trailing stop-limit (risk management tool)](../research/ideas/volatility-trailing-stop-limit.md)
 - [Research idea: volatility premium, tranching and delta-hedged trailing stops](../research/ideas/tranched-trailing-stop-call-option.md) — proposal plus exploratory Delta-stop MOC prototype (`research/strategies/delta_stop_moc.py`) and calibration diagnostic comparison (`research/strategies/compare_delta_stops.py`) linking `k × sigma` to option-premium intuition, partial exposure scaling and utility calibration (not paper/live)
 - [Research prototype: two-tranche adjustable stop (TECL / TQQQ)](../research/strategies/two_tranche_adjustable_stop.py) — exploratory TECL/TQQQ fixed-entry and SMA multi-trade backtest plus parameter sweep ([profile](profiles/two-tranche-adjustable-stop-2026-12-31.md); not paper/live, not Gate-2 evidence)
+- [Research prototype: Session VWAP + VWMA/EXPMA breakdown monitor (TECL / TQQQ)](../research/strategies/vwma_volume_breakdown.py) — read-only intraday exit-alert tiers with [#3 family note](../research/ideas/vwma-volume-breakdown.md), [CLI](../research/vwma_monitor.py) and [exploratory profile](profiles/vwma-volume-breakdown-2027-01-01.md) (not paper/live, not Gate-2 evidence)
 - [Research idea: end-to-end quantitative trading workflow (MySQL persistence)](../research/ideas/quant-workflow.md)
 - [Research idea: QuantConnect LEAN feasibility review](../research/ideas/lean-review.md)
 - [Research idea: TradingAgents feasibility review](../research/ideas/tradingagents-review.md)
@@ -59,7 +60,7 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 - [Governance overview](../governance/README.md) — top-level policy and stage-gate workflow
 - [Validation gates and metrics](../governance/validation-gates.md) — research → backtest → paper → live → live_production criteria (Gates 1–5)
 - [Pipeline registry policy](../governance/pipelines.md) — central pipeline repository, required `strategy_families` mapping, registration defaults (70/10/20 allocation, ±5pp band, `ETF_universe`), owner-approved risk budgets, alert/manual-review rules, lifecycle/stage statuses, issues and performance fields
-- [Strategy universe policy](../governance/strategy-universe.md) — focused numbered taxonomy currently registering `#1` `two_tranche_adjustable_stop` (TECL/TQQQ long/flat fixed-stop/profit-target plus adjustable trailing-stop runner); high-frequency/market making excluded; pipeline registration must select from this universe
+- [Strategy universe policy](../governance/strategy-universe.md) — focused numbered taxonomy currently registering `#1` `two_tranche_adjustable_stop`, `#2` `mean_reversion` and `#3` `vwma_volume_breakdown`; high-frequency/market making excluded; pipeline registration must select from this universe
 - [Strategy universe catalog](../governance/strategies/strategy_universe.json) — canonical machine-readable strategy family definitions, fit levels and requirements
 - [Data policy](../governance/data-policy.md) — repository-wide lifecycle: data collection (source) → cleaning → normalization → split (calibration / validation / out-of-sample) → data-usage assignment → backup → storage (MySQL, local Parquet cache, ...); approved sources, split/backup rules, stage/gate assignments and MySQL write scope
 - [Data policy catalog](../governance/data/policy.json) — canonical machine-readable data lifecycle, split partitions, data-usage assignments (partition → stage/reuse/gate), source approvals, storage targets and security rules
@@ -94,6 +95,7 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 - [ETF EWMA-ATR + calibrated 1-month VaR stop-loss experiment (2026-12-30)](profiles/etf-ewma-atr-var-stop-loss-2026-12-30.md) — exploratory quarterly ETF sleeves: per-ETF calibration over VaR confidence and k, 1-month VaR + EWMA ATR OR rule, OOS 13 beat / 9 tie / 10 lose vs B&H (not Gate-2 evidence)
 - [ETF MOC EWMA-volatility + calibrated 1-month VaR stop strategy (2026-12-30)](profiles/etf-moc-ewma-var-stop-loss-2026-12-30.md) — exploratory close-based MOC proxy: per-ETF calibration over VaR confidence and k, 1-month VaR + 126-session EWMA close-to-close volatility, OOS 17 beat / 3 tie / 11 lose across 31 qualifying ETFs, purged walk-forward validation with 3-month embargo, slippage sweep, execution-path review, and applied single-stock MU results (wider k grid, peer pooling, earnings/re-entry rules; rejected LOWO split retained as diagnostic; not Gate-2 evidence)
 - [Chronological validation protocol (2026-12-30)](profiles/validation-protocol-2026-12-30.md) — fixed calibration/validation/OOS split with 3-month embargo, logged 3-trial validation loop, continuous `4 < k < 12` / `0 <= w <= 1` last-resort fallback, reject-for-security gate that blocks OOS, and corrected MU linear-blend check (OOS locked to 2027; exploratory)
+- [Session VWAP + VWMA/EXPMA breakdown (TECL / TQQQ) exploratory monitor (2027-01-01)](profiles/vwma-volume-breakdown-2027-01-01.md) — read-only 15-minute exit-alert tiers, exploratory IEX diagnostics and limitations (not Gate-2 evidence)
 
 ### Decision records
 - [0001 Paper-first by default](decisions/0001-paper-first.md)
@@ -113,6 +115,9 @@ the code/tests disagree, inspect the code and tests first, then update the doc.
 - [0015 Financial validation vs non-financial data and industry backtest gates](decisions/0015-financial-validation-vs-nonfinancial-and-industry-backtests.md)
 - [0016 Cleanup and register the TECL/TQQQ two-tranche pipeline](decisions/0016-cleanup-and-register-tecl-tqqq-two-tranche.md)
 - [0017 Expected-shortfall risk limit and fixed drawdown cap](decisions/0017-expected-shortfall-risk-limit-and-fixed-drawdown.md)
+- [0018 Register mean-reversion family and SPY research pipeline](decisions/0018-register-mean-reversion-family-and-spy-pipeline.md)
+- [0019 Register VWMA volume-breakdown family and TECL/TQQQ monitor pipeline](decisions/0019-register-vwma-volume-breakdown-family-and-pipeline.md)
+- [0020 Update VWMA monitor with Session VWAP and EXPMA early warning](decisions/0020-update-vwma-monitor-with-session-vwap-and-expma.md)
 
 ### Reference
 - [Glossary](glossary.md)

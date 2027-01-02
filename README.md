@@ -39,7 +39,8 @@ Every stage ends with a measurement and an explicit go/no-go gate before the
 next stage starts. Each strategy pipeline is registered in the central
 repository at [`governance/pipelines/registry.json`](governance/pipelines/registry.json)
 with its stage, lifecycle status (`active`, `on_hold`, `blocked`, `completed`,
-`retired`), selected strategy families (`#1` `two_tranche_adjustable_stop`) from the focused
+`retired`), selected strategy families (`#1` `two_tranche_adjustable_stop`,
+`#2` `mean_reversion` and `#3` `vwma_volume_breakdown`) from the focused
 [`governance/strategies/strategy_universe.json`](governance/strategies/strategy_universe.json)
 catalogue, allocation policy/tolerance, risk budget, security/model design,
 calibration/OOS substages, performance and breach/alert decision trail. Omitted

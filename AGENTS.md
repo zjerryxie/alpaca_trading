@@ -115,7 +115,8 @@ its current stage, lifecycle status (`active`, `on_hold`, `blocked`,
 Pipelines must select and map to one or more registered strategy families from
 the focused numbered strategy universe at
 `governance/strategies/strategy_universe.json` (currently `#1`
-`two_tranche_adjustable_stop`; policy: `governance/strategy-universe.md`);
+`two_tranche_adjustable_stop`, `#2` `mean_reversion` and `#3`
+`vwma_volume_breakdown`; policy: `governance/strategy-universe.md`);
 unlisted strategy families are rejected.
 All data work follows the repository data policy
 (`governance/data-policy.md`, `governance/data/policy.json`, validated with

@@ -1,7 +1,7 @@
 # Strategies
 
 Status: canonical  
-Last reviewed: 2026-12-29  
+Last reviewed: 2027-01-01  
 Source files: `core/contracts.py`, `core/strategies/ma_crossover.py`, `core/strategies/portfolio.py`, `research/strategies/mtf_rsi_pullback/strategy.py`, `governance/strategies/strategy_universe.json`
 
 ## Summary
@@ -112,12 +112,30 @@ Registered families by strategy number:
 | No. | Family ID |
 |---|---|
 | #1 | `two_tranche_adjustable_stop` |
+| #2 | `mean_reversion` |
+| #3 | `vwma_volume_breakdown` |
 
 High-frequency trading (`high_frequency`) and market making (`market_making`)
 are explicitly excluded for the current Alpaca paper stack. Pipeline
 registration must select from this numbered universe. The catalogue's `fit`
 flags guide feasibility but do not approve or promote a strategy; the normal
 stage gates still apply.
+
+Registered research-stage pipelines:
+
+| Pipeline | Family | Stage / status |
+|---|---|---|
+| `two_tranche_adjustable_stop` | #1 `two_tranche_adjustable_stop` | research / active; Gate 1 not evaluated |
+| `spy_mean_reversion` | #2 `mean_reversion` | research / active; Gate 1 not evaluated |
+| `vwma_volume_breakdown` | #3 `vwma_volume_breakdown` | research / active; Gate 1 not evaluated |
+
+The `vwma_volume_breakdown` family is a read-only intraday exit-alert overlay
+for existing TECL/TQQQ long positions, not a broker or paper-trading runner. It
+uses Session VWAP and EXPMA(5/10) for an early warning, then VWMA(5/10/20),
+downward gap and time-of-day-normalized volume conviction to confirm a Tier 2
+breakdown alert; closing-auction bars are excluded and no entry rule is defined.
+See its [exploratory profile](profiles/vwma-volume-breakdown-2027-01-01.md) and
+[decision 0020](decisions/0020-update-vwma-monitor-with-session-vwap-and-expma.md).
 
 ```bash
 python -m governance.strategy_universe list

@@ -332,6 +332,581 @@
       },
       "allocation_events": [],
       "allocation_tolerance_status": "pending_approval"
+    },
+    {
+      "id": "spy_mean_reversion",
+      "name": "SPY single-asset mean reversion",
+      "summary": "Long-only single-asset SPY mean-reversion research pilot using a volatility-scaled price band around a rolling mean; no backtest evidence yet.",
+      "lifecycle_status": "active",
+      "current_stage": "research",
+      "next_step": "Complete the research idea into a pre-registered baseline, backfill SPY history under the data policy, approve allocation and risk limits, and reserve calibration/validation/OOS windows before Gate 1.",
+      "registered_at": "2027-01-01",
+      "updated_at": "2027-01-01",
+      "strategy_families": [
+        "mean_reversion"
+      ],
+      "scope": {
+        "symbols": [
+          "SPY"
+        ],
+        "benchmark": "SPY",
+        "universe": "ETF_universe",
+        "notes": "SPY is both the traded asset and the buy-and-hold benchmark, so the comparison is a timing overlay versus holding SPY. Long-only/cash only; no shorting or leverage."
+      },
+      "source_paths": [
+        "research/ideas/mean-reversion-single-asset.md",
+        "core/universes/ETF_universe.json"
+      ],
+      "instrument_risk_profile": {
+        "status": "pending_assessment",
+        "leveraged": false,
+        "max_leverage": 1.0,
+        "inverse": false,
+        "stress_scenarios": [],
+        "overnight_gap_and_stop_slippage": "Not yet specified. The baseline will use daily bars and next-session execution with conservative gap assumptions; define and approve before Gate 1.",
+        "ex_distribution_gap_handling": "Not yet specified. SPY distributions must be source-backed and handled consistently with split-adjusted price triggers before Gate 1.",
+        "volatility_decay_and_financing_modeled": false,
+        "notes": "SPY is an unleveraged, non-inverse broad equity ETF. The instrument-risk profile and execution/cost assumptions are not assessed; no Gate 1 approval is claimed."
+      },
+      "asset_allocation_policy": "single_equity_etf_tactical_cash",
+      "allocation_tolerance_band_pct_points": {
+        "equity_etf": 5,
+        "fixed_income": 5,
+        "cash": 5
+      },
+      "risk_limits": {
+        "status": "pending_approval",
+        "capital_budget_usd": null,
+        "daily_var": {
+          "measure": "expected_shortfall",
+          "method": "historical",
+          "confidence_pct": 99,
+          "horizon_trading_days": 1,
+          "lookback_trading_days": 504,
+          "max_loss_pct_capital": null
+        },
+        "rolling_drawdown": {
+          "window_trading_days": 21,
+          "max_loss_pct_capital": null
+        },
+        "exposure_limits": {
+          "max_gross_exposure_pct": null,
+          "max_single_security_exposure_pct": null,
+          "max_single_issuer_exposure_pct": null
+        },
+        "notes": "Research-stage risk-budget skeleton; no capital budget, tail-risk threshold, drawdown limit or exposure threshold is approved. Owner approval is required before Gate 1. The initial pilot is long-only/cash with no leverage.",
+        "legacy_gate_exemptions": [],
+        "legacy_assessment_exemptions": []
+      },
+      "live_monitoring": {
+        "status": "not_configured",
+        "review_cadence": null,
+        "parity_metric": null,
+        "slippage_drift_threshold_bps": null,
+        "drawdown_breach_limit_pct": null,
+        "alpha_decay_trigger": null,
+        "data_ops_incident_threshold": null,
+        "demotion_path": [
+          "scale_down",
+          "gate4_incubation",
+          "gate3_paper"
+        ],
+        "kill_switch": {
+          "mode": "manual",
+          "owner": null,
+          "procedure": null,
+          "auto_rebalance": false
+        },
+        "notes": "Configure monitoring and a kill switch before Gate 4 scaling or Gate 5 live production."
+      },
+      "allocation_events": [],
+      "allocation_tolerance_status": "pending_approval",
+      "research_design": {
+        "security_selection": {
+          "status": "documented",
+          "eligible_universe": "SPY from core/universes/ETF_universe.json; one-symbol pilot.",
+          "selection_rule": "Preselected single liquid broad-equity ETF (SPY); no ranking or cross-sectional selection in the initial pilot.",
+          "diagnostics": {
+            "methods_used": [],
+            "rationale": "No diagnostics have been run. Planned mean-reversion regime diagnostics are described in research/ideas/mean-reversion-single-asset.md."
+          }
+        },
+        "strategy_model": {
+          "model_type": "mean_reversion",
+          "specification": "Candidate long-only single-asset mean-reversion baseline: compare daily close with a 20-day SMA and 20-day rolling standard deviation; enter long on a close below the lower band (z-score below -2); exit on reversion to the middle band, a time stop, or a risk stop. RSI confirmation, ADX/Hurst filters and the 200-day trend filter are separate pre-registered research variants, not part of the baseline. No shorting or leverage.",
+          "initial_parameters": {
+            "mean_window_days": 20,
+            "band_std_mult": 2.0,
+            "rsi_period": 14,
+            "rsi_oversold": 30,
+            "rsi_overbought": 70,
+            "entry_zscore": -2.0,
+            "exit_zscore": 0.0,
+            "time_stop_trading_days": 10,
+            "stop_atr_multiple": 2.0
+          }
+        },
+        "data_cost_model": {
+          "status": "partially_documented",
+          "notes": "Research idea and cached-data audit only. Local SPY cache has 287 daily bars (2025-10-29..2026-12-18), too short for regime diagnostics and not a formal dataset. Backfill from an approved source, document split-adjusted OHLCV and distributions, and record data-policy manifests/splits/assignments/backups before Gate 1. Costs, spread, slippage and commissions are not yet specified; the initial pilot is unleveraged and long-only."
+        },
+        "trial_accounting": {
+          "pre_registered_trials": null,
+          "actual_trials": null,
+          "adjustment_method": "not_set",
+          "adjusted_significance": null,
+          "notes": "No formal trials run. Pre-register the signal, regime-filter and exit variants, the planned trial count and the multiple-testing adjustment before formal research."
+        }
+      },
+      "stages": {
+        "research": {
+          "status": "active",
+          "updated_at": "2027-01-01",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 1 not evaluated: idea/research staging only; no formal backtest, approved risk budget, data-policy manifests or untouched OOS split yet."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": "No performance results yet; idea note only."
+          },
+          "issues": [],
+          "notes": "Research staging; idea note research/ideas/mean-reversion-single-asset.md. No strategy prototype, paper or broker wiring yet.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
+        },
+        "backtest": {
+          "status": "not_started",
+          "updated_at": "2027-01-01",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 2 not evaluated; no formal backtest."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": "",
+          "risk_events": [],
+          "sub_stages": {
+            "calibration": {
+              "status": "not_started",
+              "data_split": "in_sample_only",
+              "parameters_frozen": false,
+              "trial_log_paths": [],
+              "report_paths": [],
+              "metrics": {},
+              "risk_events": [],
+              "risk_assessment_status": "not_run",
+              "notes": ""
+            },
+            "oos_validation": {
+              "status": "not_started",
+              "data_split": "untouched_out_of_sample",
+              "parameters_frozen": false,
+              "trial_log_paths": [],
+              "report_paths": [],
+              "metrics": {},
+              "risk_events": [],
+              "risk_assessment_status": "not_run",
+              "notes": ""
+            }
+          },
+          "risk_assessment_status": "not_run"
+        },
+        "paper": {
+          "status": "not_started",
+          "updated_at": "2027-01-01",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 3 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": "",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
+        },
+        "live": {
+          "status": "not_started",
+          "updated_at": "2027-01-01",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 4 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": "Live remains locked by default.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
+        },
+        "live_production": {
+          "status": "not_started",
+          "updated_at": "2027-01-01",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 5 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": "Scaled live production monitoring requires configured monitoring, a kill switch and ongoing parity/slippage/risk review.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
+        }
+      }
+    },
+    {
+      "id": "vwma_volume_breakdown",
+      "name": "TECL/TQQQ VWMA volume breakdown exit monitor",
+      "summary": "Intraday, alert-only exit overlay for existing long TECL/TQQQ positions: Session VWAP and EXPMA(5/10) provide an early warning, while VWMA(5/10/20), a minimum downward gap and time-of-day-normalized volume conviction confirm a breakdown; no entry rule and no orders.",
+      "lifecycle_status": "active",
+      "current_stage": "research",
+      "next_step": "Keep as a research-only manual monitor: record data-policy manifests/splits/backups for approved intraday data, approve allocation tolerance/risk limits and the 3x instrument-risk profile, decide whether any entry rule belongs in a separate design, and pre-register alert-delivery/manual-review and trial accounting before Gate 1/2.",
+      "registered_at": "2027-01-01",
+      "updated_at": "2027-01-01",
+      "strategy_families": [
+        "vwma_volume_breakdown"
+      ],
+      "scope": {
+        "symbols": [
+          "TECL",
+          "TQQQ"
+        ],
+        "benchmark": "SPY",
+        "universe": "ETF_universe",
+        "notes": "TECL/TQQQ are 3x leveraged technology ETFs from the shared ETF_universe; SPY is the benchmark. Long/flat existing-position exit alert only; no shorting and no entry rule defined by the supplied specification."
+      },
+      "source_paths": [
+        "research/strategies/vwma_volume_breakdown.py",
+        "research/vwma_monitor.py",
+        "tests/test_vwma_volume_breakdown.py",
+        "docs/profiles/vwma-volume-breakdown-2027-01-01.md",
+        "research/ideas/vwma-volume-breakdown.md",
+        "docs/decisions/0020-update-vwma-monitor-with-session-vwap-and-expma.md"
+      ],
+      "instrument_risk_profile": {
+        "status": "pending_assessment",
+        "leveraged": true,
+        "max_leverage": 3.0,
+        "inverse": false,
+        "stress_scenarios": [
+          "2020_covid_crash",
+          "2022_bear"
+        ],
+        "overnight_gap_and_stop_slippage": "Exploratory overlay exits at the next bar open after a Tier 2 alert with 5 bps slippage and keeps a static -16% backstop that gap-fills at the open; formal 2020/2022 stress and gap/stop-slippage assumptions remain pending.",
+        "ex_distribution_gap_handling": "Exploratory intraday monitor uses raw split-adjusted OHLCV bars and does not model ex-distribution gaps or cash credits; source-backed ex-distribution treatment is required before Gate 1.",
+        "volatility_decay_and_financing_modeled": false,
+        "notes": "Scope is 3x leveraged TECL and TQQQ (high volatility). An assessed leveraged profile with 2020/2022 stress results, gap/stop slippage, ex-distribution handling and decay/financing assumptions is required before any Gate 1/2 pass."
+      },
+      "asset_allocation_policy": "single_equity_etf_tactical_cash",
+      "allocation_tolerance_band_pct_points": {
+        "equity_etf": 5,
+        "fixed_income": 5,
+        "cash": 5
+      },
+      "allocation_tolerance_status": "pending_approval",
+      "risk_limits": {
+        "status": "pending_approval",
+        "capital_budget_usd": null,
+        "daily_var": {
+          "measure": "expected_shortfall",
+          "method": "historical",
+          "confidence_pct": 99,
+          "horizon_trading_days": 1,
+          "lookback_trading_days": 504,
+          "max_loss_pct_capital": null
+        },
+        "rolling_drawdown": {
+          "window_trading_days": 21,
+          "max_loss_pct_capital": null
+        },
+        "exposure_limits": {
+          "max_gross_exposure_pct": null,
+          "max_single_security_exposure_pct": null,
+          "max_single_issuer_exposure_pct": null
+        },
+        "notes": "Research-stage risk-budget skeleton; no capital budget, expected-shortfall threshold, drawdown limit or exposure threshold is approved for this new pipeline. Owner approval is required before Gate 1. Strategy #1 keeps its separate existing risk record.",
+        "legacy_gate_exemptions": [],
+        "legacy_assessment_exemptions": []
+      },
+      "live_monitoring": {
+        "status": "not_configured",
+        "review_cadence": null,
+        "parity_metric": null,
+        "slippage_drift_threshold_bps": null,
+        "drawdown_breach_limit_pct": null,
+        "alpha_decay_trigger": null,
+        "data_ops_incident_threshold": null,
+        "demotion_path": [
+          "scale_down",
+          "gate4_incubation",
+          "gate3_paper"
+        ],
+        "kill_switch": {
+          "mode": "manual",
+          "owner": null,
+          "procedure": null,
+          "auto_rebalance": false
+        },
+        "notes": "Configure monitoring and a kill switch before Gate 4 scaling or Gate 5 live production."
+      },
+      "research_design": {
+        "security_selection": {
+          "status": "documented",
+          "eligible_universe": "TECL and TQQQ from core/universes/ETF_universe.json; benchmark SPY from the same shared universe.",
+          "selection_rule": "Preselected pair of 3x leveraged technology ETFs already held in the existing sleeve; monitor both independently with no cross-sectional ranking or new symbol selection.",
+          "diagnostics": {
+            "methods_used": [],
+            "rationale": "No factor or ranking diagnostics are required for a fixed two-symbol existing-position exit alert; record leverage, volume-feed coverage, decay and ex-distribution risks instead."
+          }
+        },
+        "strategy_model": {
+          "model_type": "vwma_volume_breakdown",
+          "specification": "Intraday read-only exit-alert overlay on regular-session 15-minute bars. Indicators: Session VWAP on typical price weighted by volume reset at 09:30 ET; rolling VWMA(5, 10, 20); rolling EXPMA/EMA(5, 10, 20) with alpha=2/(N+1); time-of-day-normalized volume versus prior same-clock-time sessions (default 15-session lookback, minimum 3 observations). Tier 0 default HOLD; Tier 1 early warning when close < EXPMA(5) < EXPMA(10) and close < Session VWAP -> WATCH_TIGHTEN_STOP; Tier 2 confirmed breakdown when close < VWMA(5) < VWMA(10), close < Session VWAP, VWMA(10)-VWMA(5) >= 0.25% of close, and time-of-day volume ratio >= 1.3x -> EXIT_ALERT. Exclude 15:45 ET and later closing-auction/15:45-16:00 bar and extended-hours bars. Optional ATR gap fallback is configurable but disabled by default to match the latest rule. No entry rule is defined; signals are -1 alerts or 0; no orders are placed.",
+          "initial_parameters": {
+            "fast_window": 5,
+            "slow_window": 10,
+            "trend_window": 20,
+            "atr_window": 14,
+            "volume_lookback_sessions": 15,
+            "volume_min_periods": 3,
+            "volume_conviction_min": 1.3,
+            "high_conviction_volume": 1.5,
+            "min_gap_pct": 0.0025,
+            "min_gap_atr_mult": 0.0,
+            "persistence_bars": 2,
+            "exclude_moc_bar": true,
+            "moc_bar_start_et": "15:45",
+            "regular_session_et": "09:30-16:00",
+            "session_vwap_enabled": true,
+            "expma_enabled": true,
+            "exploratory_static_stop_pct": 0.16,
+            "slippage_bps": 5.0
+          }
+        },
+        "data_cost_model": {
+          "status": "partially_documented",
+          "notes": "Exploratory diagnostics use local Alpaca IEX 15-minute Parquet bars refreshed through 2026-12-31 (TECL 2024-11-01..2026-12-31, 10,764 bars/540 sessions; TQQQ 2024-11-01..2026-12-31, 17,689 bars/541 sessions). Session VWAP resets each exchange session; IEX is a partial-market feed and the cache lacks 2020 COVID/2022 bear stress history. Data-policy source/cleaning/normalization/split manifests, assignment IDs, backups, untouched OOS, spread/impact, ex-distribution and decay/financing modeling remain pending before Gate 1/2. Exploratory costs use 5 bps slippage."
+        },
+        "trial_accounting": {
+          "pre_registered_trials": null,
+          "actual_trials": null,
+          "adjustment_method": "not_set",
+          "adjusted_significance": null,
+          "notes": "The exploratory monitor run and hypothetical exit-overlay comparison are not formal trials. Pre-register alert/parameter variants, planned trial count and multiple-testing adjustment before Gate 1."
+        }
+      },
+      "stages": {
+        "research": {
+          "status": "active",
+          "updated_at": "2027-01-01",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 1 not evaluated: read-only research prototype/monitor plus exploratory IEX diagnostics only. Risk limits, allocation tolerance, leveraged instrument-risk profile, data-policy manifests/splits, untouched OOS and any entry design remain pending."
+          },
+          "performance": {
+            "metrics": {
+              "exploratory_tecl_bars": 10764,
+              "exploratory_tqqq_bars": 17689,
+              "exploratory_tecl_evaluated_bars": 10073,
+              "exploratory_tqqq_evaluated_bars": 13363,
+              "exploratory_tecl_early_warnings": 2109,
+              "exploratory_tqqq_early_warnings": 2833,
+              "exploratory_tecl_exit_alerts": 684,
+              "exploratory_tqqq_exit_alerts": 909,
+              "exploratory_slippage_bps": 5.0,
+              "exploratory_static_stop_pct": 16.0,
+              "exploratory_tecl_overlay_avg_return_pct": -1.0473,
+              "exploratory_tecl_static_avg_return_pct": -10.0492,
+              "exploratory_tecl_buy_and_hold_return_pct": -6.4728,
+              "exploratory_tqqq_overlay_avg_return_pct": 0.6971,
+              "exploratory_tqqq_static_avg_return_pct": -5.4181,
+              "exploratory_tqqq_buy_and_hold_return_pct": 24.5448
+            },
+            "report_paths": [
+              "docs/profiles/vwma-volume-breakdown-2027-01-01.md"
+            ],
+            "notes": "In-sample exploratory diagnostics only; not Gate-2 evidence, not a track record and not a go-live decision. Session VWAP + EXPMA early warning and VWMA/gap/volume confirmation; overlapping session-open lots are a diagnostic device, not an entry rule. Forward returns after Tier 2 alerts show weak short-horizon predictive value on this sample. No orders or paper wiring."
+          },
+          "issues": [
+            {
+              "id": "vwma-data-and-gate1-approvals-pending",
+              "severity": "medium",
+              "status": "open",
+              "summary": "Data-policy manifests/splits/backups, approval of risk limits/allocation tolerance, and pre-registered trial accounting must be completed before Gate 1.",
+              "opened_at": "2027-01-01",
+              "resolved_at": null
+            },
+            {
+              "id": "vwma-leveraged-stress-pending",
+              "severity": "medium",
+              "status": "open",
+              "summary": "Pre-registered 2020 COVID crash and 2022 bear stress results, gap/slippage assumptions, ex-distribution handling and volatility-decay/financing modeling remain pending for the 3x TECL/TQQQ scope.",
+              "opened_at": "2027-01-01",
+              "resolved_at": null
+            },
+            {
+              "id": "vwma-entry-and-exit-execution-undefined",
+              "severity": "medium",
+              "status": "open",
+              "summary": "The supplied specification defines only exit alerts, not entries; alert delivery/manual review and any future execution path remain separate approved designs.",
+              "opened_at": "2027-01-01",
+              "resolved_at": null
+            }
+          ],
+          "notes": "Research staging only; no orders, no paper/live wiring. Prototype lives in research/strategies/vwma_volume_breakdown.py and read-only CLI in research/vwma_monitor.py. Updated per decision 0020 with Session VWAP and EXPMA tiers. Strategy #1 two_tranche_adjustable_stop is unchanged.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
+        },
+        "backtest": {
+          "status": "not_started",
+          "updated_at": "2027-01-01",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 2 not evaluated; exploratory metrics are recorded under research only and are not OOS evidence."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": "",
+          "risk_events": [],
+          "sub_stages": {
+            "calibration": {
+              "status": "not_started",
+              "data_split": "in_sample_only",
+              "parameters_frozen": false,
+              "trial_log_paths": [],
+              "report_paths": [],
+              "metrics": {},
+              "risk_events": [],
+              "risk_assessment_status": "not_run",
+              "notes": ""
+            },
+            "oos_validation": {
+              "status": "not_started",
+              "data_split": "untouched_out_of_sample",
+              "parameters_frozen": false,
+              "trial_log_paths": [],
+              "report_paths": [],
+              "metrics": {},
+              "risk_events": [],
+              "risk_assessment_status": "not_run",
+              "notes": ""
+            }
+          },
+          "risk_assessment_status": "not_run"
+        },
+        "paper": {
+          "status": "not_started",
+          "updated_at": "2027-01-01",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 3 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": "",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
+        },
+        "live": {
+          "status": "not_started",
+          "updated_at": "2027-01-01",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 4 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": "Live remains locked by default.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
+        },
+        "live_production": {
+          "status": "not_started",
+          "updated_at": "2027-01-01",
+          "gate": {
+            "status": "not_evaluated",
+            "outcome": null,
+            "decided_at": null,
+            "decision_id": null,
+            "decision_path": null,
+            "summary": "Gate 5 not evaluated."
+          },
+          "performance": {
+            "metrics": {},
+            "report_paths": [],
+            "notes": ""
+          },
+          "issues": [],
+          "notes": "Scaled live production monitoring requires configured monitoring, a kill switch and ongoing parity/slippage/risk review.",
+          "risk_events": [],
+          "risk_assessment_status": "not_run"
+        }
+      },
+      "allocation_events": []
     }
   ]
 }

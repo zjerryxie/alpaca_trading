@@ -37,7 +37,9 @@ Strategy families are controlled by the focused numbered catalogue at
 `governance/strategies/strategy_universe.json`, the strategy-side counterpart of
 the shared security universe in `core/universes/`. This is the only set of
 strategy families pipelines may use. Each family has a stable convenience
-strategy number (currently `#1`), while the registry stores the stable family ID.
+strategy number (currently `#1` `two_tranche_adjustable_stop`, `#2`
+`mean_reversion` and `#3` `vwma_volume_breakdown`), while the registry stores
+the stable family ID.
 
 **Registration selection requirement:** every pipeline must select one or more
 strategy families from this universe and declare them in `strategy_families` as

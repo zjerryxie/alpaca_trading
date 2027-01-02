@@ -186,7 +186,7 @@ pretending it is evidence.
 - Work only in `research/` and `core/` (shared data, contracts, universe scope).
 - Use `core/universes/` for symbol scope; do not create block-local universe
   duplicates. On registration select one or more numbered strategy families
-  (currently `#1` `two_tranche_adjustable_stop`) from the focused strategy universe; unlisted families are not
+  (currently `#1` `two_tranche_adjustable_stop`, `#2` `mean_reversion` and `#3` `vwma_volume_breakdown`) from the focused strategy universe; unlisted families are not
   allowed in a pipeline.
 - **Quantitative researcher focus:** quantitative researcher/strategist work
   follows the [Quantitative Researcher Checklist](quant-researcher-checklist.md)

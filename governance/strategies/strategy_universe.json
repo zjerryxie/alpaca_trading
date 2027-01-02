@@ -50,6 +50,90 @@
       ],
       "fit": "conditional",
       "fit_notes": "Current focused TECL/TQQQ research family. It is conditional because the instruments are 3x leveraged/high-volatility ETFs: Gate 1/2 require pre-registered 2020 COVID and 2022 bear stress, gap/stop slippage, ex-distribution gap handling and volatility-decay/financing modeling. The current paper adapter does not yet implement the resting stop/trailing order lifecycle, so research remains staging only."
+    },
+    {
+      "id": "mean_reversion",
+      "number": 2,
+      "name": "Mean reversion",
+      "aliases": [
+        "mean-reversion",
+        "price mean reversion",
+        "Bollinger band reversion",
+        "z-score reversion",
+        "RSI mean reversion"
+      ],
+      "summary": "Single-asset or portfolio strategy that buys oversold declines and exits as price reverts toward a rolling mean; the initial pilot is a long-only SPY ETF using volatility-scaled price bands.",
+      "hypothesis": "Short-horizon liquidity and behavioural overreactions can push liquid instruments away from a recent equilibrium; a pre-registered band or z-score trigger can capture part of the reversion while risk stops cap regime breaks.",
+      "signal_examples": [
+        "close below a Bollinger lower band or z-score threshold",
+        "RSI oversold confirmation after a band breach",
+        "exit at the rolling mean, a time stop or a risk stop",
+        "optional ADX/Hurst/variance-ratio regime filters"
+      ],
+      "typical_horizon": "2-10 trading days on daily bars",
+      "direction": "long-only/flat for the initial pilot; symmetric long/short research only until an approved short execution path exists",
+      "data_requirements": [
+        "split-adjusted daily OHLCV bars for a liquid ETF or approved security universe",
+        "benchmark series and distribution history for total-return handling",
+        "enough history for rolling regime diagnostics and an untouched validation/OOS split"
+      ],
+      "execution_requirements": [
+        "target-weight signals only; broker execution remains in paper_trading/",
+        "limit or marketable-limit orders; no market orders",
+        "daily close signals with next-session execution and explicit gap/slippage assumptions",
+        "approved short-sale/borrow path before any short leg"
+      ],
+      "evidence_focus": [
+        "net performance after turnover, spread and slippage",
+        "beta and benchmark comparison for long-only timing",
+        "parameter-trial accounting and multiple-testing disclosure",
+        "regime robustness and untouched out-of-sample evidence"
+      ],
+      "fit": "primary",
+      "fit_notes": "The initial single-asset long-only SPY ETF pilot fits the current daily-bar, long-only paper/backtest stack. Short legs and cross-sectional stock portfolios require separate execution and data approval."
+    },
+    {
+      "id": "vwma_volume_breakdown",
+      "number": 3,
+      "name": "Time-of-day VWMA volume breakdown",
+      "aliases": [
+        "VWMA volume conviction breakdown",
+        "VWMA 5/10/20 time-of-day volume monitor",
+        "volume-normalized VWMA exit alert"
+      ],
+      "summary": "Intraday read-only exit-alert overlay for existing long positions: Session VWAP and EXPMA(5/10) provide an early warning, while VWMA(5/10/20), a minimum downward gap and time-of-day-normalized volume conviction confirm a breakdown; closing-auction bars are excluded.",
+      "hypothesis": "Session VWAP measures today's institutional average cost while faster EXPMA reacts before a delayed volume spike; requiring bearish VWMA structure, price below Session VWAP and above-normal same-time-of-day volume should distinguish genuine distribution from quiet chop.",
+      "signal_examples": [
+        "Tier 1 early warning: close < EXPMA5 < EXPMA10 and close < Session VWAP -> WATCH_TIGHTEN_STOP",
+        "Tier 2 confirmed breakdown: close < VWMA5 < VWMA10 and close < Session VWAP",
+        "VWMA10 - VWMA5 >= 0.25% of close (optional ATR fallback configurable)",
+        "volume >= 1.3x average volume for the same time-of-day bucket over prior sessions (1.5x high conviction)",
+        "otherwise HOLD; closing-auction bars excluded and no entry rule defined"
+      ],
+      "typical_horizon": "intraday 15-minute bars, alert-only exit overlay",
+      "direction": "long/flat existing-position exit alert; no shorting and no entry rule defined by the supplied specification",
+      "data_requirements": [
+        "split-adjusted intraday 5-minute or 15-minute OHLCV bars with timestamps mapped to America/New_York",
+        "prior same-time-of-day sessions for the volume benchmark (default 15-session lookback, minimum 3 observations)",
+        "exchange-time-of-day regular-session filtering and closing-auction/MOC bar exclusion",
+        "approved data-policy manifests, chronological splits and backups before formal evidence"
+      ],
+      "execution_requirements": [
+        "alert/exit-signal overlay only; broker execution remains in paper_trading/ and research never places orders",
+        "manual review or approved alert delivery; limit or marketable-limit orders only, no market orders",
+        "explicit treatment of next-bar exit fills, slippage and gap-through risk",
+        "keep the existing static-stop strategy and its resting GTC protection unchanged"
+      ],
+      "evidence_focus": [
+        "Session VWAP reset and EXPMA early-warning behavior versus VWMA confirmation",
+        "time-of-day-normalized volume benchmark and closing-auction exclusion",
+        "tier classification precision and forward-return behavior after confirmed alerts",
+        "exit-overlay comparison against the static-stop baseline and buy-and-hold",
+        "false-breakdown/whipsaw rate, transaction costs and untouched out-of-sample evidence",
+        "parameter-trial accounting and multiple-testing disclosure"
+      ],
+      "fit": "conditional",
+      "fit_notes": "The monitor fits current Alpaca IEX intraday data access and the existing research/backtest stack only as a read-only exit-alert overlay. It requires explicit intraday data manifests, alert-delivery/manual-review procedure, and a separate execution design; it does not implement or replace strategy #1's static stop-loss orders."
     }
   ],
   "excluded": [

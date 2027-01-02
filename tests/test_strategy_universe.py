@@ -26,9 +26,15 @@ def test_strategy_universe_exists_and_is_valid():
     assert su.validate_strategy_universe(data) == []
     assert data["name"] == "Strategy_universe"
     assert data["schema_version"] == 1
-    assert su.available_family_ids(data) == ("two_tranche_adjustable_stop",)
-    assert [family["number"] for family in data["families"]] == [1]
+    assert su.available_family_ids(data) == (
+        "two_tranche_adjustable_stop",
+        "mean_reversion",
+        "vwma_volume_breakdown",
+    )
+    assert [family["number"] for family in data["families"]] == [1, 2, 3]
     assert su.family_numbers(data)["two_tranche_adjustable_stop"] == 1
+    assert su.family_numbers(data)["mean_reversion"] == 2
+    assert su.family_numbers(data)["vwma_volume_breakdown"] == 3
     excluded_ids = {item["id"] for item in data["excluded"]}
     assert "high_frequency" in excluded_ids
     assert "market_making" in excluded_ids
@@ -40,6 +46,8 @@ def test_fit_levels_cover_initial_focus_set():
     fits = {family["id"]: family["fit"] for family in data["families"]}
     assert set(fits.values()) <= set(su.FIT_LEVELS)
     assert fits["two_tranche_adjustable_stop"] == "conditional"
+    assert fits["mean_reversion"] == "primary"
+    assert fits["vwma_volume_breakdown"] == "conditional"
 
 
 def test_strategy_universe_rejects_duplicate_family_and_bad_fit():
@@ -81,8 +89,12 @@ def test_get_family_resolves_id_or_number():
     assert su.get_family(data, 1)["id"] == "two_tranche_adjustable_stop"
     assert su.get_family(data, "#1")["id"] == "two_tranche_adjustable_stop"
     assert su.get_family(data, "1")["id"] == "two_tranche_adjustable_stop"
+    assert su.get_family(data, 2)["id"] == "mean_reversion"
+    assert su.get_family(data, "#2")["id"] == "mean_reversion"
+    assert su.get_family(data, 3)["id"] == "vwma_volume_breakdown"
+    assert su.get_family(data, "#3")["id"] == "vwma_volume_breakdown"
     with pytest.raises(KeyError):
-        su.get_family(data, 2)
+        su.get_family(data, 4)
     with pytest.raises(KeyError):
         su.get_family(data, 99)
 
@@ -130,4 +142,8 @@ def test_strategy_universe_cli_validate_list_and_show(capsys):
     assert json.loads(capsys.readouterr().out)["id"] == "two_tranche_adjustable_stop"
     assert su.main(["show", "1"]) == 0
     assert json.loads(capsys.readouterr().out)["id"] == "two_tranche_adjustable_stop"
+    assert su.main(["show", "#2"]) == 0
+    assert json.loads(capsys.readouterr().out)["id"] == "mean_reversion"
+    assert su.main(["show", "#3"]) == 0
+    assert json.loads(capsys.readouterr().out)["id"] == "vwma_volume_breakdown"
     assert su.main(["show", "missing_family"]) == 1

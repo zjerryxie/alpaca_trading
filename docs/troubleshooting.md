@@ -1,7 +1,7 @@
 # Troubleshooting
 
 Status: canonical  
-Last reviewed: 2026-12-28  
+Last reviewed: 2027-01-01  
 Source files: `core/config.py`, `core/data.py`, `paper_trading/execution/broker.py`, `research/strategies/mtf_rsi_pullback/`, `integrations/`
 
 ## Missing credentials
@@ -211,7 +211,7 @@ model fields aligned, and redeploy. See
 `python -m governance.pipeline_registry validate` reports a missing, empty,
 duplicate or unknown `strategy_families` entry.
 
-- Choose one or more numbered families (currently `#1`) from
+- Choose one or more numbered families (currently `#1`, `#2` and `#3`) from
   `governance/strategies/strategy_universe.json`; run
   `python -m governance.strategy_universe list` to see the numbers and IDs, or
   `python -m governance.strategy_universe show '#1'`.

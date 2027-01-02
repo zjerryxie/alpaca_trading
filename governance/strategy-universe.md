@@ -33,6 +33,8 @@ adjustable-stop family; see
 | No. | ID | Family | Core idea | Typical horizon | Fit for current stack |
 |---|---|---|---|---|---|
 | **#1** | `two_tranche_adjustable_stop` | Two-tranche adjustable stop | Long/flat split position: Tranche A uses a fixed downside stop plus fixed profit target; Tranche B holds a fixed stop until a trigger, then permanently converts to a trailing stop from the running high-water mark | days to months (intrabar protection on daily bars) | **conditional** |
+| **#2** | `mean_reversion` | Mean reversion | Long-only/flat or portfolio counter-trend strategy that buys oversold declines and exits at a rolling mean; the initial pilot trades a single unleveraged SPY ETF with volatility-scaled bands and optional RSI confirmation | 2–10 trading days (daily bars) | **primary** |
+| **#3** | `vwma_volume_breakdown` | Time-of-day VWMA volume breakdown | Read-only exit-alert overlay for existing long positions: Session VWAP and EXPMA(5/10) provide an early warning, while VWMA(5/10/20) bearish stack, minimum downward gap and time-of-day-normalized volume conviction confirm a breakdown; closing-auction bars excluded | intraday 15-minute bars, exit alert only | **conditional** |
 
 The JSON catalogue is canonical; it also records aliases, hypothesis, signal
 examples, data/execution requirements and evidence focus for the family.
@@ -43,6 +45,18 @@ leveraged TECL/TQQQ: Gate 1/2 require pre-registered `2020_covid_crash` and
 handling and volatility-decay/financing modeling. The current paper adapter does
 not implement the resting OCA/trailing-stop order lifecycle, so the prototype
 remains research staging only.
+
+`mean_reversion` is `primary` for its initial single-asset, long-only SPY ETF
+pilot because that design fits the current daily-bar paper/backtest stack.
+Short legs and cross-sectional stock portfolios are research extensions that
+require separately approved data and execution designs.
+
+`vwma_volume_breakdown` is `conditional` because it is an intraday alert-only
+overlay on 3x leveraged TECL/TQQQ. It requires approved intraday data-policy
+manifests/splits, alert-delivery/manual-review procedure, separate entry and
+execution designs, and the same 2020/2022 stress, gap/slippage, ex-distribution
+and decay/financing analysis as the other leveraged TECL/TQQQ family. It does
+not replace strategy #1's static-stop protection.
 
 ### Strategy numbers
 
@@ -108,6 +122,8 @@ Current registrations:
 | Pipeline | Strategy families |
 |---|---|
 | `two_tranche_adjustable_stop` | #1 `two_tranche_adjustable_stop` |
+| `spy_mean_reversion` | #2 `mean_reversion` |
+| `vwma_volume_breakdown` | #3 `vwma_volume_breakdown` |
 
 `high_frequency` and `market_making` remain recorded under `excluded` in the
 catalogue with revisit conditions rather than silently pretending they are
